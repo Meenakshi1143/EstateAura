@@ -1,0 +1,64 @@
+import os
+from datetime import timedelta
+from pathlib import Path
+from urllib.parse import quote_plus
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+# Load backend/.env or project-root .env if present
+load_dotenv(BASE_DIR / '.env')
+load_dotenv(BASE_DIR.parent / '.env')
+
+
+def _build_mysql_uri() -> str:
+    direct_url = os.getenv('DATABASE_URL', '').strip()
+    if direct_url:
+        return direct_url
+
+    host = os.getenv('MYSQL_HOST', 'localhost')
+    port = os.getenv('MYSQL_PORT', '3306')
+    user = os.getenv('MYSQL_USER', 'root')
+    password = quote_plus(os.getenv('MYSQL_PASSWORD', ''))
+    database = os.getenv('MYSQL_DATABASE', 'estateaura_db')
+    return f'mysql+pymysql://{user}:{password}@{host}:{port}/{database}?charset=utf8mb4'
+
+
+class Config:
+    SECRET_KEY = os.getenv('SECRET_KEY', 'estateaura-dev-secret-key-minimum-32-bytes-change-prod')
+    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', 'estateaura-jwt-secret-key-minimum-32-bytes-change-prod')
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(
+        minutes=int(os.getenv('JWT_ACCESS_TOKEN_EXPIRES_MINUTES', '60'))
+    )
+    JWT_REFRESH_TOKEN_EXPIRES = timedelta(
+        days=int(os.getenv('JWT_REFRESH_TOKEN_EXPIRES_DAYS', '7'))
+    )
+
+    SQLALCHEMY_DATABASE_URI = _build_mysql_uri()
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_pre_ping': True,
+        'pool_recycle': 280,
+    }
+
+    STORAGE_BACKEND = os.getenv('STORAGE_BACKEND', 'local')
+    UPLOAD_FOLDER = str(BASE_DIR / os.getenv('UPLOAD_FOLDER', 'uploads'))
+    MAX_CONTENT_LENGTH = int(os.getenv('MAX_CONTENT_LENGTH_MB', '16')) * 1024 * 1024
+    ALLOWED_IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp'}
+
+    # Future Cloudinary integration credentials
+    CLOUDINARY_CLOUD_NAME = os.getenv('CLOUDINARY_CLOUD_NAME', '')
+    CLOUDINARY_API_KEY = os.getenv('CLOUDINARY_API_KEY', '')
+    CLOUDINARY_API_SECRET = os.getenv('CLOUDINARY_API_SECRET', '')
+
+    CORS_ORIGINS = [
+        origin.strip()
+        for origin in os.getenv('CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(',')
+        if origin.strip()
+    ]
+
+
+class TestingConfig(Config):
+    TESTING = True
+    SQLALCHEMY_DATABASE_URI = os.getenv('TEST_DATABASE_URL', 'sqlite:///:memory:')
+    SQLALCHEMY_ENGINE_OPTIONS = {}
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=30)

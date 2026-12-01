@@ -1,0 +1,432 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Bath,
+  BedDouble,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  Mail,
+  MapPin,
+  Maximize2,
+  Phone,
+  Send,
+  Sofa,
+  UserCheck,
+} from 'lucide-react';
+import ImageLightbox from '../components/ImageLightbox';
+import PropertyCard from '../components/PropertyCard';
+import { useAuth, useFavourites, useToast } from '../hooks/useAuth';
+import { enquiryService } from '../services/marketplaceService';
+import { propertyService } from '../services/propertyService';
+import { formatArea, formatExactINR, formatINR, resolveImageUrl } from '../utils/formatters';
+
+export default function PropertyDetailsPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
+  const { isFavourite, toggleFavourite } = useFavourites();
+  const { showToast } = useToast();
+
+  const [property, setProperty] = useState(null);
+  const [similar, setSimilar] = useState([]);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [lightboxIdx, setLightboxIdx] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
+
+  const [enquiry, setEnquiry] = useState({
+    name: user?.full_name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    message: '',
+  });
+
+  useEffect(() => {
+    if (user) {
+      setEnquiry((prev) => ({
+        ...prev,
+        name: prev.name || user.full_name || '',
+        email: prev.email || user.email || '',
+        phone: prev.phone || user.phone || '',
+      }));
+    }
+  }, [user]);
+
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    setActiveImgIdx(0);
+    propertyService
+      .getById(id)
+      .then((res) => {
+        if (mounted) {
+          setProperty(res.property);
+          setSimilar(res.similar_properties || []);
+        }
+      })
+      .catch(() => {
+        if (mounted) setProperty(null);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="container py-5 text-center">
+        <div className="spinner-border text-warning" role="status" />
+      </div>
+    );
+  }
+
+  if (!property) {
+    return (
+      <div className="container py-5 text-center">
+        <div className="ea-surface p-5">
+          <h3 className="fw-bold">Property Not Found</h3>
+          <p className="text-muted-luxury">
+            This listing may be pending moderation or is no longer available.
+          </p>
+          <Link to="/properties" className="btn btn-gold">
+            Browse Properties
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const images =
+    property.images && property.images.length > 0
+      ? property.images
+      : [{ image_url: property.primary_image || '/placeholder-property.svg' }];
+  const fav = isFavourite(property.id);
+
+  const handleToggleFav = async () => {
+    if (!isAuthenticated) {
+      showToast('Please login to save favourites.', 'warning');
+      navigate('/login');
+      return;
+    }
+    try {
+      const added = await toggleFavourite(property.id);
+      showToast(added ? 'Saved to favourites.' : 'Removed from favourites.');
+    } catch {
+      showToast('Failed to update favourites.', 'error');
+    }
+  };
+
+  const handleEnquirySubmit = async (e) => {
+    e.preventDefault();
+    if (!isAuthenticated) {
+      showToast('Please login to send an enquiry to the owner or agent.', 'warning');
+      navigate('/login');
+      return;
+    }
+    setSubmittingEnquiry(true);
+    try {
+      await enquiryService.create({
+        property_id: property.id,
+        ...enquiry,
+      });
+      showToast('Your enquiry has been sent to the property representative!');
+      setEnquiry((prev) => ({ ...prev, message: '' }));
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not submit enquiry.', 'error');
+    } finally {
+      setSubmittingEnquiry(false);
+    }
+  };
+
+  const nextGallery = () => setActiveImgIdx((prev) => (prev + 1) % images.length);
+  const prevGallery = () => setActiveImgIdx((prev) => (prev - 1 + images.length) % images.length);
+
+  return (
+    <div className="ea-section-cream py-5">
+      <div className="container">
+        {/* Breadcrumb */}
+        <nav aria-label="breadcrumb" className="mb-3">
+          <ol className="breadcrumb small">
+            <li className="breadcrumb-item">
+              <Link to="/">Home</Link>
+            </li>
+            <li className="breadcrumb-item">
+              <Link to="/properties">Properties</Link>
+            </li>
+            <li className="breadcrumb-item active" aria-current="page">
+              {property.city}
+            </li>
+          </ol>
+        </nav>
+
+        {/* Title Header */}
+        <div className="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 mb-4">
+          <div>
+            <div className="d-flex gap-2 mb-2">
+              <span className="ea-badge-listing">{property.listing_type}</span>
+              <span className="ea-badge-type border">{property.property_type}</span>
+              {property.status !== 'APPROVED' && (
+                <span className="ea-status-pill ea-status-pending">{property.status}</span>
+              )}
+            </div>
+            <h1 className="ea-section-title mb-1">{property.title}</h1>
+            <p className="text-muted-luxury d-flex align-items-center gap-1 mb-0">
+              <MapPin size={16} className="text-gold" />
+              <span>{property.address}, {property.locality}, {property.city}</span>
+            </p>
+          </div>
+
+          <div className="text-lg-end">
+            <div className="ea-price-tag" style={{ fontSize: '2.1rem' }}>
+              {formatINR(property.price, property.listing_type)}
+            </div>
+            <small className="text-muted-luxury d-block mb-2">
+              {formatExactINR(property.price)} {property.listing_type === 'Rent' ? 'per month' : ''}
+            </small>
+            <button
+              type="button"
+              className={`btn btn-sm ${fav ? 'btn-gold' : 'btn-outline-dark-luxury'} d-inline-flex align-items-center gap-2`}
+              onClick={handleToggleFav}
+            >
+              <Heart size={15} fill={fav ? 'currentColor' : 'none'} />
+              {fav ? 'Saved in Favourites' : 'Save Property'}
+            </button>
+          </div>
+        </div>
+
+        {/* Gallery */}
+        <div className="ea-surface p-3 mb-4">
+          <div className="position-relative rounded overflow-hidden bg-dark" style={{ height: '460px' }}>
+            <img
+              src={resolveImageUrl(images[activeImgIdx]?.image_url || images[activeImgIdx]?.file_path)}
+              alt={property.title}
+              className="w-100 h-100"
+              style={{ objectFit: 'cover', cursor: 'zoom-in' }}
+              onClick={() => setLightboxIdx(activeImgIdx)}
+              onError={(e) => {
+                e.currentTarget.src = '/placeholder-property.svg';
+              }}
+            />
+
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="ea-lightbox-nav start-0 ms-3"
+                  onClick={prevGallery}
+                  aria-label="Previous gallery image"
+                >
+                  <ChevronLeft size={22} />
+                </button>
+                <button
+                  type="button"
+                  className="ea-lightbox-nav end-0 me-3"
+                  onClick={nextGallery}
+                  aria-label="Next gallery image"
+                >
+                  <ChevronRight size={22} />
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-dark btn-sm position-absolute bottom-0 end-0 m-3 opacity-75"
+              onClick={() => setLightboxIdx(activeImgIdx)}
+            >
+              Click to Enlarge ({activeImgIdx + 1}/{images.length})
+            </button>
+          </div>
+
+          {images.length > 1 && (
+            <div className="d-flex gap-2 mt-3 overflow-auto pb-1">
+              {images.map((img, idx) => (
+                <button
+                  type="button"
+                  key={img.id || idx}
+                  className={`p-0 border rounded overflow-hidden flex-shrink-0 ${
+                    idx === activeImgIdx ? 'border-warning border-2' : 'border-0 opacity-75'
+                  }`}
+                  style={{ width: '110px', height: '72px' }}
+                  onClick={() => setActiveImgIdx(idx)}
+                >
+                  <img
+                    src={resolveImageUrl(img.image_url || img.file_path)}
+                    alt={`Thumbnail ${idx + 1}`}
+                    className="w-100 h-100"
+                    style={{ objectFit: 'cover' }}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Details & Contact Column */}
+        <div className="row g-4">
+          <div className="col-lg-8">
+            <div className="ea-surface p-4 mb-4">
+              <h4 className="fw-bold mb-3">Key Specifications</h4>
+              <div className="row g-3 text-center">
+                <div className="col-6 col-md-3">
+                  <div className="p-3 rounded bg-light">
+                    <BedDouble size={22} className="text-gold mb-1" />
+                    <div className="fw-bold">{property.bedrooms ?? 0}</div>
+                    <small className="text-muted-luxury">Bedrooms</small>
+                  </div>
+                </div>
+                <div className="col-6 col-md-3">
+                  <div className="p-3 rounded bg-light">
+                    <Bath size={22} className="text-gold mb-1" />
+                    <div className="fw-bold">{property.bathrooms ?? 0}</div>
+                    <small className="text-muted-luxury">Bathrooms</small>
+                  </div>
+                </div>
+                <div className="col-6 col-md-3">
+                  <div className="p-3 rounded bg-light">
+                    <Maximize2 size={22} className="text-gold mb-1" />
+                    <div className="fw-bold">{formatArea(property.area_sqft)}</div>
+                    <small className="text-muted-luxury">Total Area</small>
+                  </div>
+                </div>
+                <div className="col-6 col-md-3">
+                  <div className="p-3 rounded bg-light">
+                    <Sofa size={22} className="text-gold mb-1" />
+                    <div className="fw-bold">{property.furnishing || 'N/A'}</div>
+                    <small className="text-muted-luxury">Furnishing</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="ea-surface p-4 mb-4">
+              <h4 className="fw-bold mb-3">About This Property</h4>
+              <p className="text-dark mb-0" style={{ lineHeight: 1.8, whiteSpace: 'pre-line' }}>
+                {property.description}
+              </p>
+            </div>
+
+            <div className="ea-surface p-4">
+              <h4 className="fw-bold mb-3">Amenities &amp; Features</h4>
+              {property.amenities && property.amenities.length > 0 ? (
+                <div className="row g-2">
+                  {property.amenities.map((a) => (
+                    <div className="col-sm-6 col-md-4" key={a}>
+                      <div className="d-flex align-items-center gap-2 p-2 rounded bg-light small fw-medium">
+                        <Check size={16} className="text-gold flex-shrink-0" />
+                        <span>{a}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="small text-muted-luxury mb-0">Standard residential utilities included.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="col-lg-4">
+            <div className="ea-surface p-4 sticky-top" style={{ top: '90px' }}>
+              <div className="d-flex align-items-center gap-3 pb-3 mb-3 border-bottom">
+                <div
+                  className="rounded-circle bg-dark text-gold d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '48px', height: '48px' }}
+                >
+                  <UserCheck size={22} />
+                </div>
+                <div>
+                  <small className="text-uppercase text-gold fw-bold" style={{ fontSize: '0.7rem' }}>
+                    {property.owner_role === 'AGENT' ? 'Verified Agent' : 'Property Owner'}
+                  </small>
+                  <h5 className="fw-bold mb-0">{property.owner_name}</h5>
+                </div>
+              </div>
+
+              <div className="small d-flex flex-column gap-2 mb-4">
+                <div className="d-flex align-items-center gap-2">
+                  <Phone size={15} className="text-gold" />
+                  <span>{property.owner_phone}</span>
+                </div>
+                <div className="d-flex align-items-center gap-2">
+                  <Mail size={15} className="text-gold" />
+                  <span>{property.owner_email}</span>
+                </div>
+              </div>
+
+              <h6 className="fw-bold mb-3">Send an Enquiry</h6>
+              <form onSubmit={handleEnquirySubmit} className="d-flex flex-column gap-2">
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  placeholder="Your Name"
+                  value={enquiry.name}
+                  onChange={(e) => setEnquiry({ ...enquiry, name: e.target.value })}
+                  required
+                />
+                <input
+                  type="email"
+                  className="form-control form-control-sm"
+                  placeholder="Your Email"
+                  value={enquiry.email}
+                  onChange={(e) => setEnquiry({ ...enquiry, email: e.target.value })}
+                  required
+                />
+                <input
+                  type="tel"
+                  className="form-control form-control-sm"
+                  placeholder="Phone Number"
+                  value={enquiry.phone}
+                  onChange={(e) => setEnquiry({ ...enquiry, phone: e.target.value })}
+                  required
+                />
+                <textarea
+                  rows="3"
+                  className="form-control form-control-sm"
+                  placeholder="I am interested in scheduling a viewing for this property..."
+                  value={enquiry.message}
+                  onChange={(e) => setEnquiry({ ...enquiry, message: e.target.value })}
+                  required
+                />
+                <button
+                  type="submit"
+                  className="btn btn-gold w-100 mt-1 d-inline-flex align-items-center justify-content-center gap-2"
+                  disabled={submittingEnquiry}
+                >
+                  <Send size={15} />
+                  <span>{submittingEnquiry ? 'Sending...' : 'Request Viewing & Info'}</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        {/* Similar Properties */}
+        {similar.length > 0 && (
+          <section className="mt-5 pt-4">
+            <h3 className="ea-section-title mb-3">Similar Properties</h3>
+            <div className="row g-4">
+              {similar.map((item) => (
+                <div className="col-lg-4 col-md-6" key={item.id}>
+                  <PropertyCard property={item} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      <ImageLightbox
+        images={images}
+        currentIndex={lightboxIdx}
+        onClose={() => setLightboxIdx(null)}
+        onPrev={() => setLightboxIdx((prev) => (prev - 1 + images.length) % images.length)}
+        onNext={() => setLightboxIdx((prev) => (prev + 1) % images.length)}
+      />
+    </div>
+  );
+}

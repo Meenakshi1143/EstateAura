@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <rect width="800" height="500" fill="#181818"/>
+  <rect x="24" y="24" width="752" height="452" fill="none" stroke="#C8A45D" stroke-opacity="0.45" stroke-width="2"/>
+  <path d="M260 320 L400 190 L540 320 M310 320 V260 H490 V320 M375 320 V280 H425 V320" fill="none" stroke="#C8A45D" stroke-width="4" stroke-linejoin="round"/>
+  <text x="400" y="375" text-anchor="middle" fill="#F8F5EF" font-family="Georgia, serif" font-size="26" letter-spacing="4">ESTATEAURA</text>
+  <text x="400" y="405" text-anchor="middle" fill="#C8A45D" font-family="Arial, sans-serif" font-size="13" letter-spacing="2">LUXURY REAL ESTATE</text>
+</svg>
