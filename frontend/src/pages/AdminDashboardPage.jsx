@@ -117,6 +117,11 @@ export default function AdminDashboardPage() {
           </Link>
         </div>
 
+        <div className="d-flex flex-wrap gap-2 mb-4">
+          <Link className="btn btn-outline-dark-luxury btn-sm" to="/dashboard/admin/enquiries">Manage all enquiries</Link>
+          <Link className="btn btn-outline-dark-luxury btn-sm" to="/dashboard/admin/contact-messages">Contact messages</Link>
+        </div>
+
         {/* Stat Cards */}
         <div className="row g-3 mb-4">
           {[

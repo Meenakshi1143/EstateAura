@@ -1,6 +1,18 @@
 import io
 import json
+import pytest
+from PIL import Image
+from werkzeug.datastructures import FileStorage
+from app.services.storage_service import CloudinaryStorageError, CloudinaryStorageProvider
+from app.services.storage_service import LocalStorageProvider, get_storage_provider
+from app.config import _build_engine_options, _build_mysql_uri
 from tests.conftest import login_and_get_token, register_and_get_token
+
+
+def _image_bytes(image_format='JPEG', size=(2, 2), color='red'):
+    stream = io.BytesIO()
+    Image.new('RGB', size, color).save(stream, format=image_format)
+    return stream.getvalue()
 
 
 def _create_sample_property(client, token, title='Skyline Villa', city='Hyderabad', price=25000000, listing_type='Buy', property_type='Villa', with_images=False):
@@ -23,8 +35,8 @@ def _create_sample_property(client, token, title='Skyline Villa', city='Hyderaba
             'owner_email': 'owner@test.com',
             'amenities': json.dumps(['Swimming Pool', '24x7 Security']),
             'images': [
-                (io.BytesIO(b'fake-jpeg-bytes-1'), 'front.jpg'),
-                (io.BytesIO(b'fake-png-bytes-2'), 'living.png'),
+                (io.BytesIO(_image_bytes('JPEG')), 'front.jpg'),
+                (io.BytesIO(_image_bytes('PNG')), 'living.png'),
             ],
         }
         return client.post(
@@ -97,6 +109,129 @@ def test_property_creation_multiple_images_pending_and_admin_approval(client):
     # Now appears in public listings
     pub_after = client.get('/api/properties')
     assert pub_after.get_json()['pagination']['total'] == 1
+
+
+def test_image_upload_accepts_jpeg_png_webp_and_rejects_invalid_or_oversized(client, app):
+    token, _ = register_and_get_token(client, 'images@test.com')
+    for image_format, filename in [('JPEG', 'photo.jpg'), ('PNG', 'photo.png'), ('WEBP', 'photo.webp')]:
+        response = _create_sample_property(client, token, title=f'Valid {image_format}', with_images=False)
+        assert response.status_code == 201
+        payload = {
+            'title': f'Image {image_format}', 'property_type': 'Villa', 'listing_type': 'Buy',
+            'price': '25000000', 'city': 'Hyderabad', 'locality': 'Jubilee Hills',
+            'address': 'Road 45', 'bedrooms': '4', 'bathrooms': '4', 'area_sqft': '3500',
+            'furnishing': 'Furnished', 'description': 'A valid image test property description.',
+            'owner_name': 'Image Owner', 'owner_phone': '+91 98765 11111',
+            'owner_email': 'images@test.com', 'amenities': '[]',
+            'images': [(io.BytesIO(_image_bytes(image_format)), filename)],
+        }
+        uploaded = client.post('/api/properties', headers={'Authorization': f'Bearer {token}'},
+                               data=payload, content_type='multipart/form-data')
+        assert uploaded.status_code == 201, uploaded.get_json()
+        image_path = uploaded.get_json()['property']['images'][0]['image_url']
+        with app.app_context():
+            with Image.open(app.config['UPLOAD_FOLDER'] + image_path.replace('/uploads', '')) as saved:
+                assert saved.format == image_format
+
+    invalid = {
+        'title': 'Invalid Image', 'property_type': 'Villa', 'listing_type': 'Buy',
+        'price': '25000000', 'city': 'Hyderabad', 'locality': 'Jubilee Hills',
+        'address': 'Road 45', 'bedrooms': '4', 'bathrooms': '4', 'area_sqft': '3500',
+        'furnishing': 'Furnished', 'description': 'A valid image test property description.',
+        'owner_name': 'Image Owner', 'owner_phone': '+91 98765 11111',
+        'owner_email': 'images@test.com', 'amenities': '[]',
+        'images': [(io.BytesIO(b'not an image'), 'fake.jpg')],
+    }
+    rejected = client.post('/api/properties', headers={'Authorization': f'Bearer {token}'},
+                           data=invalid, content_type='multipart/form-data')
+    assert rejected.status_code == 400
+    assert 'valid supported image' in rejected.get_json()['message']
+
+    oversized = dict(invalid)
+    oversized['title'] = 'Oversized Image'
+    oversized['images'] = [(io.BytesIO(_image_bytes('JPEG')), 'large.jpg')]
+    app.config['MAX_IMAGE_SIZE'] = 8
+    too_large = client.post('/api/properties', headers={'Authorization': f'Bearer {token}'},
+                            data=oversized, content_type='multipart/form-data')
+    assert too_large.status_code == 400
+    assert too_large.get_json()['message'].startswith('Each image must be ')
+
+
+def test_cloudinary_upload_and_delete_failures_return_safe_errors(app, monkeypatch):
+    class BrokenCloudinary:
+        def upload(self, *_args, **_kwargs):
+            raise RuntimeError('private host path and credential details')
+
+        def destroy(self, *_args, **_kwargs):
+            raise RuntimeError('private host path and credential details')
+
+    provider = CloudinaryStorageProvider()
+    monkeypatch.setattr(provider, '_client', lambda: BrokenCloudinary())
+    with app.app_context():
+        with pytest.raises(CloudinaryStorageError) as upload_error:
+            provider.save_property_image(FileStorage(stream=io.BytesIO(_image_bytes()), filename='safe.jpg'))
+        assert str(upload_error.value) == 'The image could not be saved to Cloudinary.'
+        assert 'private' not in str(upload_error.value)
+        with pytest.raises(CloudinaryStorageError) as delete_error:
+            provider.delete_property_image('https://example.test/photo.jpg', 'estateaura/photo')
+        assert str(delete_error.value) == 'The image could not be deleted from Cloudinary.'
+        assert 'private' not in str(delete_error.value)
+
+
+def test_cloudinary_provider_upload_and_delete_use_safe_image_and_public_id(app, monkeypatch):
+    class CloudinaryDouble:
+        def __init__(self):
+            self.deleted = []
+
+        def upload(self, image_stream, **options):
+            assert image_stream.read().startswith(b'\xff\xd8')
+            assert options['resource_type'] == 'image'
+            assert options['allowed_formats'] == ['jpeg', 'jpg', 'png', 'webp']
+            return {'secure_url': 'https://res.cloudinary.com/demo/image/upload/photo.jpg',
+                    'public_id': 'estateaura/properties/example'}
+
+        def destroy(self, public_id, **_options):
+            self.deleted.append(public_id)
+            return {'result': 'ok'}
+
+    client = CloudinaryDouble()
+    provider = CloudinaryStorageProvider()
+    monkeypatch.setattr(provider, '_client', lambda: client)
+    with app.app_context():
+        saved = provider.save_property_image(FileStorage(stream=io.BytesIO(_image_bytes()), filename='house.jpg'))
+        assert saved == {
+            'file_path': 'https://res.cloudinary.com/demo/image/upload/photo.jpg',
+            'storage_provider': 'cloudinary',
+            'public_id': 'estateaura/properties/example',
+        }
+        provider.delete_property_image(saved['file_path'], saved['public_id'])
+        assert client.deleted == ['estateaura/properties/example']
+
+
+def test_local_property_images_remain_deletable_after_cloudinary_is_enabled(client, app):
+    token, _ = register_and_get_token(client, 'mixed-storage@test.com')
+    created = _create_sample_property(client, token, title='Existing Local Images', with_images=True)
+    assert created.status_code == 201
+    prop = created.get_json()['property']
+    local_file = app.config['UPLOAD_FOLDER'] + prop['images'][0]['image_url'].replace('/uploads', '')
+    with app.app_context():
+        app.config['STORAGE_BACKEND'] = 'cloudinary'
+        assert isinstance(get_storage_provider('local'), LocalStorageProvider)
+    removed = client.delete(f"/api/properties/{prop['id']}", headers={'Authorization': f'Bearer {token}'})
+    assert removed.status_code == 200
+    assert not __import__('pathlib').Path(local_file).exists()
+
+
+def test_tidb_mysql_url_and_tls_settings_use_pymysql(monkeypatch):
+    monkeypatch.setenv('DATABASE_URL', 'mysql://tidb_user:example@tidb.example:4000/estateaura_db')
+    assert _build_mysql_uri().startswith('mysql+pymysql://')
+    monkeypatch.delenv('DATABASE_URL')
+    monkeypatch.setenv('MYSQL_SSL', 'true')
+    monkeypatch.setenv('MYSQL_SSL_CA', '/etc/ssl/certs/ca-certificates.crt')
+    connect_args = _build_engine_options()['connect_args']
+    assert connect_args['ssl_verify_cert'] is True
+    assert connect_args['ssl_verify_identity'] is True
+    assert connect_args['ssl_ca'] == '/etc/ssl/certs/ca-certificates.crt'
 
 
 def test_ownership_enforcement_and_admin_override(client):

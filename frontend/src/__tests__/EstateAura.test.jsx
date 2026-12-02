@@ -9,6 +9,17 @@ import { propertyService } from '../services/propertyService';
 import { authService } from '../services/authService';
 import PropertyCard from '../components/PropertyCard';
 import ImageLightbox from '../components/ImageLightbox';
+import { adminService, contactService } from '../services/marketplaceService';
+
+vi.mock('../services/marketplaceService', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    adminService: { ...actual.adminService, getDashboard: vi.fn(), getUsers: vi.fn(), getProperties: vi.fn(),
+      getEnquiries: vi.fn(), updateEnquiryStatus: vi.fn() },
+    contactService: { ...actual.contactService, listAdmin: vi.fn() },
+  };
+});
 
 vi.mock('../services/propertyService', () => ({
   propertyService: {
@@ -190,5 +201,44 @@ describe('EstateAura Frontend Marketplace', () => {
         password: 'Agent@123',
       })
     );
+  });
+
+  it('shows admin property enquiries and their current status', async () => {
+    adminService.getEnquiries.mockResolvedValue({
+      enquiries: [{ id: 1, property_title: 'Harbor View Villa', property_city: 'Goa', status: 'NEW',
+        name: 'Buyer One', email: 'buyer@example.com', phone: '1234567890',
+        message: 'Please arrange a viewing.', created_at: '2026-10-02T10:00:00' }],
+      pagination: { total: 1, page: 1, per_page: 10, pages: 1 },
+    });
+    renderWithProviders(<AppRoutes />, { route: '/dashboard/admin/enquiries',
+      user: { id: 1, full_name: 'Admin', role: 'ADMIN', email: 'admin@example.com' } });
+    expect(await screen.findByRole('heading', { name: 'Property Enquiries' })).toBeInTheDocument();
+    expect(await screen.findByText('Harbor View Villa')).toBeInTheDocument();
+    expect(screen.getByLabelText('Status for enquiry 1')).toHaveValue('NEW');
+    expect(adminService.getEnquiries).toHaveBeenCalledWith(expect.objectContaining({ page: 1, per_page: 10 }));
+  });
+
+  it('shows admin contact messages', async () => {
+    contactService.listAdmin.mockResolvedValue({
+      messages: [{ id: 5, name: 'Visitor', email: 'visitor@example.com', phone: '1234567890',
+        subject: 'Question about a listing', message: 'Is this home still available?',
+        created_at: '2026-10-02T10:00:00' }],
+      pagination: { total: 1, page: 1, per_page: 10, pages: 1 },
+    });
+    renderWithProviders(<AppRoutes />, { route: '/dashboard/admin/contact-messages',
+      user: { id: 1, full_name: 'Admin', role: 'ADMIN', email: 'admin@example.com' } });
+    expect(await screen.findByRole('heading', { name: 'Contact Messages' })).toBeInTheDocument();
+    expect(await screen.findByText('Question about a listing')).toBeInTheDocument();
+    expect(screen.getByText('Is this home still available?')).toBeInTheDocument();
+  });
+
+  it('links the admin console to both message management pages', async () => {
+    adminService.getDashboard.mockResolvedValue({ stats: {}, recent_enquiries: [] });
+    adminService.getUsers.mockResolvedValue({ users: [] });
+    adminService.getProperties.mockResolvedValue({ properties: [] });
+    renderWithProviders(<AppRoutes />, { route: '/dashboard/admin',
+      user: { id: 1, full_name: 'Admin', role: 'ADMIN', email: 'admin@example.com' } });
+    expect(await screen.findByRole('link', { name: 'Manage all enquiries' })).toHaveAttribute('href', '/dashboard/admin/enquiries');
+    expect(screen.getByRole('link', { name: 'Contact messages' })).toHaveAttribute('href', '/dashboard/admin/contact-messages');
   });
 });

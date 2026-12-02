@@ -6,7 +6,7 @@ from sqlalchemy import or_
 from app.models import db
 from app.models.property import Amenity, Property, PropertyImage
 from app.schemas.validation import PropertyInputSchema
-from app.services.storage_service import get_storage_provider
+from app.services.storage_service import CloudinaryStorageError, StorageOperationError, get_storage_provider
 from app.utils.auth_helpers import get_current_user, get_optional_user
 
 property_bp = Blueprint('properties', __name__, url_prefix='/api/properties')
@@ -210,11 +210,13 @@ def create_property():
     db.session.flush()
 
     storage = get_storage_provider()
+    saved_images = []
     try:
         for idx, file_storage in enumerate(files):
             if not file_storage or not file_storage.filename:
                 continue
             saved = storage.save_property_image(file_storage)
+            saved_images.append(saved)
             db.session.add(
                 PropertyImage(
                     property_id=prop.id,
@@ -227,7 +229,34 @@ def create_property():
             )
     except ValueError as err:
         db.session.rollback()
+        for saved in saved_images:
+            try:
+                get_storage_provider(saved.get('storage_provider')).delete_property_image(
+                    saved['file_path'], saved.get('public_id')
+                )
+            except Exception:
+                pass
         return jsonify({'message': str(err)}), 400
+    except CloudinaryStorageError as err:
+        db.session.rollback()
+        for saved in saved_images:
+            try:
+                get_storage_provider(saved.get('storage_provider')).delete_property_image(
+                    saved['file_path'], saved.get('public_id')
+                )
+            except Exception:
+                pass
+        return jsonify({'message': str(err)}), 503
+    except StorageOperationError as err:
+        db.session.rollback()
+        for saved in saved_images:
+            try:
+                get_storage_provider(saved.get('storage_provider')).delete_property_image(
+                    saved['file_path'], saved.get('public_id')
+                )
+            except Exception:
+                pass
+        return jsonify({'message': str(err)}), 503
 
     db.session.commit()
     return jsonify({
@@ -276,11 +305,13 @@ def update_property(property_id: int):
 
     storage = get_storage_provider()
     existing_count = len(prop.images)
+    saved_images = []
     try:
         for idx, file_storage in enumerate(files):
             if not file_storage or not file_storage.filename:
                 continue
             saved = storage.save_property_image(file_storage)
+            saved_images.append(saved)
             db.session.add(
                 PropertyImage(
                     property_id=prop.id,
@@ -293,7 +324,30 @@ def update_property(property_id: int):
             )
     except ValueError as err:
         db.session.rollback()
+        for saved in saved_images:
+            try:
+                get_storage_provider(saved.get('storage_provider')).delete_property_image(
+                    saved['file_path'], saved.get('public_id')
+                )
+            except Exception:
+                pass
         return jsonify({'message': str(err)}), 400
+    except CloudinaryStorageError as err:
+        db.session.rollback()
+        for saved in saved_images:
+            try:
+                storage.delete_property_image(saved['file_path'], saved.get('public_id'))
+            except Exception:
+                pass
+        return jsonify({'message': str(err)}), 503
+    except StorageOperationError as err:
+        db.session.rollback()
+        for saved in saved_images:
+            try:
+                storage.delete_property_image(saved['file_path'], saved.get('public_id'))
+            except Exception:
+                pass
+        return jsonify({'message': str(err)}), 503
 
     db.session.commit()
     return jsonify({
@@ -316,9 +370,11 @@ def delete_property(property_id: int):
     if prop.user_id != user.id and user.role != 'ADMIN':
         return jsonify({'message': 'You are not authorized to delete this property.'}), 403
 
-    storage = get_storage_provider()
-    for img in prop.images:
-        storage.delete_property_image(img.file_path, img.public_id)
+    try:
+        for img in prop.images:
+            get_storage_provider(img.storage_provider).delete_property_image(img.file_path, img.public_id)
+    except (CloudinaryStorageError, StorageOperationError) as err:
+        return jsonify({'message': str(err)}), 503
 
     db.session.delete(prop)
     db.session.commit()
@@ -343,8 +399,10 @@ def delete_property_image(property_id: int, image_id: int):
     if not image:
         return jsonify({'message': 'Image not found.'}), 404
 
-    storage = get_storage_provider()
-    storage.delete_property_image(image.file_path, image.public_id)
+    try:
+        get_storage_provider(image.storage_provider).delete_property_image(image.file_path, image.public_id)
+    except (CloudinaryStorageError, StorageOperationError) as err:
+        return jsonify({'message': str(err)}), 503
 
     was_primary = image.is_primary
     db.session.delete(image)

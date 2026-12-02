@@ -35,11 +35,23 @@ export const contactService = {
     const { data } = await api.post('/contact', payload);
     return data;
   },
+  async listAdmin(params = {}) {
+    const { data } = await api.get('/contact', { params });
+    return data;
+  },
 };
 
 export const adminService = {
   async getDashboard() {
     const { data } = await api.get('/admin/dashboard');
+    return data;
+  },
+  async getEnquiries(params = {}) {
+    const { data } = await api.get('/admin/enquiries', { params });
+    return data;
+  },
+  async updateEnquiryStatus(id, status) {
+    const { data } = await api.put(`/admin/enquiries/${id}/status`, { status });
     return data;
   },
   async getUsers(params = {}) {

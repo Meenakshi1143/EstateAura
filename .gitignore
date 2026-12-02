@@ -19,13 +19,32 @@ frontend/.vite/
 coverage/
 
 # Environment
-.env
-backend/.env
-frontend/.env
+.env*
+!.env.example
 *.local
 
-# Uploads (keep seed assets tracked if desired, ignore user uploads)
-backend/uploads/user_uploads/
+# Database exports and backups
+*.sql
+!database/schema.sql
+*.sql.gz
+*.sql.zip
+*.sql.bz2
+*.sql.xz
+*.sql.zst
+
+# Private keys
+*.pem
+
+# Keep tracked showcase images; ignore new generated/user uploads
+backend/uploads/*
+!backend/uploads/properties/
+backend/uploads/properties/*
+!backend/uploads/properties/apt-exterior.jpg
+!backend/uploads/properties/commercial-tower.jpg
+!backend/uploads/properties/hero-villa.jpg
+!backend/uploads/properties/luxury-bedroom.jpg
+!backend/uploads/properties/penthouse-living.jpg
+!backend/uploads/properties/sea-view-villa.jpg
 
 # OS / IDE
 .DS_Store

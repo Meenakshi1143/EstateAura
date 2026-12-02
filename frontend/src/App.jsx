@@ -17,6 +17,8 @@ import ContactPage from './pages/ContactPage';
 import UserDashboardPage from './pages/UserDashboardPage';
 import AgentDashboardPage from './pages/AgentDashboardPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
+import AdminEnquiriesPage from './pages/AdminEnquiriesPage';
+import AdminContactMessagesPage from './pages/AdminContactMessagesPage';
 
 export function AppRoutes() {
   return (
@@ -78,6 +80,8 @@ export function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route path="/dashboard/admin/enquiries" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminEnquiriesPage /></ProtectedRoute>} />
+        <Route path="/dashboard/admin/contact-messages" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminContactMessagesPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </MainLayout>

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
@@ -12,6 +13,30 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
+    if os.getenv('APP_ENV', '').strip().lower() == 'production':
+        short_secrets = [
+            name for name in ('SECRET_KEY', 'JWT_SECRET_KEY')
+            if len(os.getenv(name, '').strip()) < 32
+        ]
+        if short_secrets:
+            raise RuntimeError(
+                'Production requires SECRET_KEY and JWT_SECRET_KEY environment variables '
+                'with at least 32 characters.'
+            )
+        origins = app.config['CORS_ORIGINS']
+        if not origins or any(origin == '*' or not origin.startswith('https://') for origin in origins):
+            raise RuntimeError('Production CORS_ORIGINS must contain only HTTPS website origins.')
+        if not os.getenv('DATABASE_URL') and not all(
+            os.getenv(name) for name in ('MYSQL_HOST', 'MYSQL_USER', 'MYSQL_PASSWORD')
+        ):
+            raise RuntimeError('Production requires DATABASE_URL or hosted MySQL environment variables.')
+        if app.config['STORAGE_BACKEND'].lower() == 'cloudinary' and not all(
+            app.config.get(name) for name in (
+                'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'
+            )
+        ):
+            raise RuntimeError('Cloudinary storage requires all three CLOUDINARY_* environment variables.')
+
     upload_dir = Path(app.config['UPLOAD_FOLDER']) / 'properties'
     upload_dir.mkdir(parents=True, exist_ok=True)
 
@@ -20,8 +45,11 @@ def create_app(config_class=Config):
     jwt.init_app(app)
     CORS(
         app,
-        resources={r'/api/*': {'origins': app.config.get('CORS_ORIGINS', '*')}, r'/uploads/*': {'origins': '*'}},
-        supports_credentials=True,
+        resources={
+            r'/api/*': {'origins': app.config['CORS_ORIGINS']},
+            r'/uploads/*': {'origins': app.config['CORS_ORIGINS']},
+        },
+        supports_credentials=False,
     )
 
     from app.routes.auth_routes import auth_bp
@@ -47,12 +75,12 @@ def create_app(config_class=Config):
         return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
     @jwt.unauthorized_loader
-    def handle_missing_jwt(reason):
-        return jsonify({'message': 'Authentication required.', 'detail': reason}), 401
+    def handle_missing_jwt(_reason):
+        return jsonify({'message': 'Authentication required.'}), 401
 
     @jwt.invalid_token_loader
-    def handle_invalid_jwt(reason):
-        return jsonify({'message': 'Invalid authentication token.', 'detail': reason}), 401
+    def handle_invalid_jwt(_reason):
+        return jsonify({'message': 'Invalid authentication token.'}), 401
 
     @jwt.expired_token_loader
     def handle_expired_jwt(jwt_header, jwt_payload):
@@ -61,5 +89,9 @@ def create_app(config_class=Config):
     @app.errorhandler(413)
     def handle_file_too_large(_err):
         return jsonify({'message': 'Uploaded files exceed the maximum allowed size.'}), 413
+
+    @app.errorhandler(500)
+    def handle_server_error(_err):
+        return jsonify({'message': 'An unexpected server error occurred.'}), 500
 
     return app

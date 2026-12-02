@@ -1,4 +1,6 @@
+from datetime import date, datetime, time
 from flask import Blueprint, jsonify, request
+from sqlalchemy import or_
 from app.models import db
 from app.models.interaction import ContactMessage, Enquiry
 from app.models.property import Property
@@ -6,6 +8,24 @@ from app.models.user import User
 from app.utils.auth_helpers import get_current_user, role_required
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/api/admin')
+ENQUIRY_STATUSES = {'NEW', 'CONTACTED', 'IN_PROGRESS', 'CLOSED'}
+
+
+def _page_values():
+    page = max(request.args.get('page', default=1, type=int) or 1, 1)
+    per_page = min(max(request.args.get('per_page', default=10, type=int) or 10, 1), 50)
+    return page, per_page
+
+
+def _date_bound(name, end=False):
+    raw = (request.args.get(name) or '').strip()
+    if not raw:
+        return None
+    try:
+        parsed = date.fromisoformat(raw)
+        return datetime.combine(parsed, time.max if end else time.min)
+    except ValueError:
+        return False
 
 
 @admin_bp.route('/dashboard', methods=['GET'])
@@ -28,6 +48,56 @@ def dashboard():
         'stats': stats,
         'recent_enquiries': [e.to_dict() for e in recent_enquiries],
     }), 200
+
+
+@admin_bp.route('/enquiries', methods=['GET'])
+@role_required('ADMIN')
+def list_enquiries():
+    query = Enquiry.query.join(Property, Enquiry.property_id == Property.id)
+    term = (request.args.get('q') or '').strip()
+    status = (request.args.get('status') or '').strip().upper()
+    start = _date_bound('date_from')
+    end = _date_bound('date_to', end=True)
+    if start is False or end is False:
+        return jsonify({'message': 'Dates must use YYYY-MM-DD format.'}), 400
+    if term:
+        pattern = f'%{term}%'
+        query = query.filter(or_(
+            Enquiry.name.ilike(pattern), Enquiry.email.ilike(pattern),
+            Enquiry.phone.ilike(pattern), Enquiry.message.ilike(pattern),
+            Property.title.ilike(pattern), Property.city.ilike(pattern),
+        ))
+    if status:
+        query = query.filter(Enquiry.status == status)
+    if start:
+        query = query.filter(Enquiry.created_at >= start)
+    if end:
+        query = query.filter(Enquiry.created_at <= end)
+    page, per_page = _page_values()
+    result = query.order_by(Enquiry.created_at.desc(), Enquiry.id.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    return jsonify({
+        'enquiries': [item.to_dict() for item in result.items],
+        'statuses': sorted(ENQUIRY_STATUSES),
+        'pagination': {'total': result.total, 'page': result.page,
+                       'per_page': result.per_page, 'pages': result.pages},
+    }), 200
+
+
+@admin_bp.route('/enquiries/<int:enquiry_id>/status', methods=['PUT'])
+@role_required('ADMIN')
+def update_enquiry_status(enquiry_id: int):
+    enquiry = db.session.get(Enquiry, enquiry_id)
+    if not enquiry:
+        return jsonify({'message': 'Enquiry not found.'}), 404
+    payload = request.get_json(silent=True) or {}
+    status = str(payload.get('status', '')).strip().upper()
+    if status not in ENQUIRY_STATUSES:
+        return jsonify({'message': 'Choose a valid enquiry status.'}), 400
+    enquiry.status = status
+    db.session.commit()
+    return jsonify({'message': 'Enquiry status updated.', 'enquiry': enquiry.to_dict()}), 200
 
 
 @admin_bp.route('/users', methods=['GET'])
