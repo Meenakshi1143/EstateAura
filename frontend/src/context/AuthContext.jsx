@@ -50,12 +50,7 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (payload) => {
-    const data = await authService.register(payload);
-    localStorage.setItem('ea_access_token', data.access_token);
-    localStorage.setItem('ea_refresh_token', data.refresh_token);
-    localStorage.setItem('ea_user', JSON.stringify(data.user));
-    setUser(data.user);
-    return data;
+    return authService.register(payload);
   };
 
   const logout = () => {

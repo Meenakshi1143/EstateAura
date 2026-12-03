@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AppRoutes } from '../App';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext, AuthProvider } from '../context/AuthContext';
 import { FavouritesContext } from '../context/FavouritesContext';
 import { ToastProvider } from '../context/ToastContext';
 import { propertyService } from '../services/propertyService';
@@ -10,6 +10,8 @@ import { authService } from '../services/authService';
 import PropertyCard from '../components/PropertyCard';
 import ImageLightbox from '../components/ImageLightbox';
 import { adminService, contactService } from '../services/marketplaceService';
+import LoginPage from '../pages/LoginPage';
+import { useAuth } from '../hooks/useAuth';
 
 vi.mock('../services/marketplaceService', async (importOriginal) => {
   const actual = await importOriginal();
@@ -89,6 +91,16 @@ function renderWithProviders(
   );
 }
 
+function fillRegistrationForm() {
+  const textInputs = screen.getAllByRole('textbox');
+  const passwordInputs = document.querySelectorAll('input[type="password"]');
+  fireEvent.change(textInputs[0], { target: { value: 'New EstateAura User' } });
+  fireEvent.change(textInputs[1], { target: { value: '+91 98765 43210' } });
+  fireEvent.change(textInputs[2], { target: { value: 'new@example.com' } });
+  fireEvent.change(passwordInputs[0], { target: { value: 'Password123' } });
+  fireEvent.change(passwordInputs[1], { target: { value: 'Password123' } });
+}
+
 describe('EstateAura Frontend Marketplace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -161,6 +173,81 @@ describe('EstateAura Frontend Marketplace', () => {
     expect(screen.queryByRole('button', { name: /Admin/i })).not.toBeInTheDocument();
   });
 
+  it('registers without signing in and sends the user to Login with a success message', async () => {
+    const registerMock = vi.fn().mockResolvedValue({
+      user: { id: 3, full_name: 'New Buyer', role: 'USER' },
+      access_token: 'registration-access-token',
+      refresh_token: 'registration-refresh-token',
+    });
+    renderWithProviders(<AppRoutes />, { route: '/register', register: registerMock });
+
+    fillRegistrationForm();
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Registration successful! Please log in to continue.'
+    );
+    expect(screen.getByRole('heading', { name: 'Sign In to EstateAura' })).toBeInTheDocument();
+    expect(registerMock).toHaveBeenCalledWith(expect.objectContaining({ email: 'new@example.com' }));
+    expect(screen.queryByRole('heading', { name: /Welcome, New Buyer/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps showing the backend registration error when registration fails', async () => {
+    const registerMock = vi.fn().mockRejectedValue({
+      response: { data: { message: 'An account with this email already exists.' } },
+    });
+    renderWithProviders(<AppRoutes />, { route: '/register', register: registerMock });
+
+    fillRegistrationForm();
+    fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'An account with this email already exists.'
+    );
+    expect(screen.getByRole('heading', { name: 'Create Your Account' })).toBeInTheDocument();
+  });
+
+  it('does not persist registration tokens or authenticate the new account', async () => {
+    authService.register.mockResolvedValue({
+      user: { id: 4, full_name: 'New Agent', role: 'AGENT' },
+      access_token: 'registration-access-token',
+      refresh_token: 'registration-refresh-token',
+    });
+    const storedValues = new Map();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key) => storedValues.get(key) ?? null,
+        setItem: (key, value) => storedValues.set(key, value),
+        removeItem: (key) => storedValues.delete(key),
+        clear: () => storedValues.clear(),
+      },
+    });
+
+    function AuthRegistrationProbe() {
+      const { register, isAuthenticated } = useAuth();
+      return (
+        <>
+          <button onClick={() => register({ email: 'agent@example.com' })}>Register through context</button>
+          <span>{isAuthenticated ? 'authenticated' : 'not authenticated'}</span>
+        </>
+      );
+    }
+
+    render(
+      <AuthProvider>
+        <AuthRegistrationProbe />
+      </AuthProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Register through context' }));
+
+    await waitFor(() => expect(authService.register).toHaveBeenCalled());
+    expect(globalThis.localStorage.getItem('ea_access_token')).toBeNull();
+    expect(globalThis.localStorage.getItem('ea_refresh_token')).toBeNull();
+    expect(globalThis.localStorage.getItem('ea_user')).toBeNull();
+    expect(screen.getByText('not authenticated')).toBeInTheDocument();
+  });
+
   it('supports ImageLightbox next and previous navigation', () => {
     const onNext = vi.fn();
     const onPrev = vi.fn();
@@ -201,6 +288,34 @@ describe('EstateAura Frontend Marketplace', () => {
         password: 'Agent@123',
       })
     );
+  });
+
+  it('keeps the role-based login redirect working', async () => {
+    const loginMock = vi.fn().mockResolvedValue({
+      user: { id: 5, full_name: 'Agent Aurora', role: 'AGENT' },
+    });
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <ToastProvider>
+          <AuthContext.Provider value={{ login: loginMock }}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/dashboard/agent" element={<h1>Agent dashboard destination</h1>} />
+            </Routes>
+          </AuthContext.Provider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), {
+      target: { value: 'agent@example.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Enter your password'), {
+      target: { value: 'Password123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    expect(await screen.findByRole('heading', { name: 'Agent dashboard destination' })).toBeInTheDocument();
   });
 
   it('shows admin property enquiries and their current status', async () => {

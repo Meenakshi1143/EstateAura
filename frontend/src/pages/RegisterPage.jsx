@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Briefcase, User, UserPlus } from 'lucide-react';
-import { useAuth, useToast } from '../hooks/useAuth';
+import { useAuth } from '../hooks/useAuth';
 
 export default function RegisterPage() {
   const { register } = useAuth();
-  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -45,10 +44,10 @@ export default function RegisterPage() {
         company_name: form.role === 'AGENT' ? form.company_name : '',
         password: form.password,
       };
-      const data = await register(payload);
-      showToast('Account created successfully!');
-      navigate(data.user.role === 'AGENT' ? '/dashboard/agent' : '/dashboard/user', {
+      await register(payload);
+      navigate('/login', {
         replace: true,
+        state: { registrationSuccess: 'Registration successful! Please log in to continue.' },
       });
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed. Please verify your details.');

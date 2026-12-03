@@ -51,6 +51,12 @@ export default function LoginPage() {
                 </p>
               </div>
 
+              {location.state?.registrationSuccess && (
+                <div className="alert alert-success small" role="status">
+                  {location.state.registrationSuccess}
+                </div>
+              )}
+
               {error && (
                 <div className="alert alert-danger small" role="alert">
                   {error}
