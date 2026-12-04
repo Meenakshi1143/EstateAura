@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { FavouritesProvider } from './context/FavouritesContext';
 import { ToastProvider } from './context/ToastContext';
+import SEOHead from './components/SEOHead';
 
 import HomePage from './pages/HomePage';
 import PropertyListingPage from './pages/PropertyListingPage';
@@ -20,6 +21,15 @@ import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminEnquiriesPage from './pages/AdminEnquiriesPage';
 import AdminContactMessagesPage from './pages/AdminContactMessagesPage';
 
+function NoIndexPage({ title, children }) {
+  return (
+    <>
+      <SEOHead title={title} description="EstateAura account page." noIndex />
+      {children}
+    </>
+  );
+}
+
 export function AppRoutes() {
   return (
     <MainLayout>
@@ -29,59 +39,71 @@ export function AppRoutes() {
         <Route path="/properties/:id" element={<PropertyDetailsPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/login" element={<NoIndexPage title="Log In | EstateAura"><LoginPage /></NoIndexPage>} />
+        <Route path="/register" element={<NoIndexPage title="Create an Account | EstateAura"><RegisterPage /></NoIndexPage>} />
 
         <Route
           path="/post-property"
           element={
-            <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
-              <PostPropertyPage />
-            </ProtectedRoute>
+            <NoIndexPage title="Post a Property | EstateAura">
+              <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
+                <PostPropertyPage />
+              </ProtectedRoute>
+            </NoIndexPage>
           }
         />
         <Route
           path="/properties/:id/edit"
           element={
-            <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
-              <PostPropertyPage />
-            </ProtectedRoute>
+            <NoIndexPage title="Edit Property | EstateAura">
+              <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
+                <PostPropertyPage />
+              </ProtectedRoute>
+            </NoIndexPage>
           }
         />
         <Route
           path="/profile"
           element={
-            <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
-              <ProfilePage />
-            </ProtectedRoute>
+            <NoIndexPage title="Profile | EstateAura">
+              <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
+                <ProfilePage />
+              </ProtectedRoute>
+            </NoIndexPage>
           }
         />
         <Route
           path="/dashboard/user"
           element={
-            <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
-              <UserDashboardPage />
-            </ProtectedRoute>
+            <NoIndexPage title="User Dashboard | EstateAura">
+              <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
+                <UserDashboardPage />
+              </ProtectedRoute>
+            </NoIndexPage>
           }
         />
         <Route
           path="/dashboard/agent"
           element={
-            <ProtectedRoute allowedRoles={['AGENT', 'ADMIN']}>
-              <AgentDashboardPage />
-            </ProtectedRoute>
+            <NoIndexPage title="Agent Dashboard | EstateAura">
+              <ProtectedRoute allowedRoles={['AGENT', 'ADMIN']}>
+                <AgentDashboardPage />
+              </ProtectedRoute>
+            </NoIndexPage>
           }
         />
         <Route
           path="/dashboard/admin"
           element={
-            <ProtectedRoute allowedRoles={['ADMIN']}>
-              <AdminDashboardPage />
-            </ProtectedRoute>
+            <NoIndexPage title="Admin Dashboard | EstateAura">
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminDashboardPage />
+              </ProtectedRoute>
+            </NoIndexPage>
           }
         />
-        <Route path="/dashboard/admin/enquiries" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminEnquiriesPage /></ProtectedRoute>} />
-        <Route path="/dashboard/admin/contact-messages" element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminContactMessagesPage /></ProtectedRoute>} />
+        <Route path="/dashboard/admin/enquiries" element={<NoIndexPage title="Admin Enquiries | EstateAura"><ProtectedRoute allowedRoles={['ADMIN']}><AdminEnquiriesPage /></ProtectedRoute></NoIndexPage>} />
+        <Route path="/dashboard/admin/contact-messages" element={<NoIndexPage title="Admin Contact Messages | EstateAura"><ProtectedRoute allowedRoles={['ADMIN']}><AdminContactMessagesPage /></ProtectedRoute></NoIndexPage>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </MainLayout>

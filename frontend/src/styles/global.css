@@ -329,6 +329,11 @@ a {
   margin-bottom: 0.5rem;
 }
 
+/* Preserve the existing typeface when heading levels are corrected semantically. */
+.ea-heading-inherit {
+  font-family: inherit;
+}
+
 .ea-divider-gold {
   width: 64px;
   height: 3px;

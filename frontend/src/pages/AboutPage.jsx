@@ -1,10 +1,17 @@
 import { Link } from 'react-router-dom';
 import { Award, Building2, CheckCircle2, Globe2 } from 'lucide-react';
 import aptExteriorImg from '../assets/images/apt-exterior.jpg';
+import SEOHead from '../components/SEOHead';
 
 export default function AboutPage() {
   return (
     <div className="ea-section-cream py-5">
+      <SEOHead
+        title="About EstateAura | Real Estate Marketplace"
+        description="Learn about EstateAura and its real estate marketplace for buyers, tenants, property owners, and advisors."
+        canonicalPath="/about"
+        image={aptExteriorImg}
+      />
       <div className="container">
         <div className="row align-items-center g-5 mb-5">
           <div className="col-lg-6">
@@ -34,7 +41,7 @@ export default function AboutPage() {
           </div>
           <div className="col-lg-6">
             <div className="rounded-4 overflow-hidden shadow-lg">
-              <img src={aptExteriorImg} alt="EstateAura Residence" className="w-100" />
+              <img src={aptExteriorImg} alt="" className="w-100" />
             </div>
           </div>
         </div>
@@ -49,7 +56,7 @@ export default function AboutPage() {
             <div className="col-md-6 col-lg-3" key={stat.value}>
               <div className="ea-stat-card h-100">
                 <stat.icon size={26} className="text-gold mb-2" />
-                <h5 className="fw-bold mb-1">{stat.value}</h5>
+                <h2 className="h5 fw-bold mb-1 ea-heading-inherit">{stat.value}</h2>
                 <small className="text-muted-luxury">{stat.label}</small>
               </div>
             </div>

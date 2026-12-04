@@ -12,6 +12,7 @@ import {
   Star,
 } from 'lucide-react';
 import PropertyCard from '../components/PropertyCard';
+import SEOHead from '../components/SEOHead';
 import { propertyService } from '../services/propertyService';
 import { PROPERTY_TYPES } from '../utils/formatters';
 
@@ -139,6 +140,12 @@ export default function HomePage() {
 
   return (
     <>
+      <SEOHead
+        title="EstateAura | Real Estate Listings for Sale and Rent"
+        description="Search real estate listings for sale, rent, and commercial property with EstateAura."
+        canonicalPath="/"
+        image={heroVillaImg}
+      />
       {/* Hero Banner */}
       <section className="ea-hero" style={{ backgroundImage: `url(${heroVillaImg})` }}>
         <div className="container ea-hero-content">
@@ -282,23 +289,16 @@ export default function HomePage() {
           <div className="row g-4">
             {CITY_SHOWCASE.map((city) => (
               <div className="col-lg-4 col-md-6" key={city.name}>
-                <div
-                  className="ea-city-card"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => navigate(`/properties?city=${encodeURIComponent(city.name)}`)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      navigate(`/properties?city=${encodeURIComponent(city.name)}`);
-                    }
-                  }}
+                <Link
+                  to={`/properties?city=${encodeURIComponent(city.name)}`}
+                  className="ea-city-card text-decoration-none"
                 >
-                  <img src={city.image} alt={city.name} />
+                  <img src={city.image} alt="" />
                   <div className="ea-city-overlay">
-                    <h4 className="fw-bold mb-1 text-white">{city.name}</h4>
+                    <h3 className="h4 fw-bold mb-1 text-white ea-heading-inherit">{city.name}</h3>
                     <small className="text-gold">{city.tagline}</small>
                   </div>
-                </div>
+                </Link>
               </div>
             ))}
           </div>
@@ -366,7 +366,7 @@ export default function HomePage() {
               <div className="col-lg-3 col-md-6" key={item.title}>
                 <div className="p-4 rounded-3 h-100 border border-secondary border-opacity-25 bg-dark bg-opacity-50">
                   <item.icon size={32} className="text-gold mb-3" />
-                  <h5 className="text-white fw-bold mb-2">{item.title}</h5>
+                  <h3 className="h5 text-white fw-bold mb-2 ea-heading-inherit">{item.title}</h3>
                   <p className="small text-white-50 mb-0">{item.desc}</p>
                 </div>
               </div>
@@ -416,7 +416,7 @@ export default function HomePage() {
                     </span>
                     <step.icon size={28} className="text-dark" />
                   </div>
-                  <h5 className="fw-bold mb-2">{step.title}</h5>
+                  <h3 className="h5 fw-bold mb-2 ea-heading-inherit">{step.title}</h3>
                   <p className="small text-muted-luxury mb-0">{step.desc}</p>
                 </div>
               </div>

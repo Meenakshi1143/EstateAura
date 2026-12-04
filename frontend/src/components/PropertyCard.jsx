@@ -41,10 +41,11 @@ export default function PropertyCard({ property }) {
         <Link to={`/properties/${property.id}`} aria-label={property.title}>
           <img
             src={resolveImageUrl(primaryImage)}
-            alt={property.title}
+            alt={`${property.title} in ${property.locality}, ${property.city}`}
             loading="lazy"
             onError={(e) => {
               e.currentTarget.src = '/placeholder-property.svg';
+              e.currentTarget.alt = 'Property image unavailable';
             }}
           />
         </Link>
@@ -87,9 +88,9 @@ export default function PropertyCard({ property }) {
         </div>
 
         <Link to={`/properties/${property.id}`} className="text-decoration-none">
-          <h5 className="fw-bold mb-1 text-dark" style={{ fontSize: '1.08rem' }}>
+          <h3 className="fw-bold mb-1 text-dark ea-heading-inherit" style={{ fontSize: '1.08rem' }}>
             {property.title}
-          </h5>
+          </h3>
         </Link>
 
         <p className="small text-muted-luxury d-flex align-items-center gap-1 mb-3">

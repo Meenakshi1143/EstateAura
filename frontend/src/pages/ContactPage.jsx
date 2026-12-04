@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Clock, Mail, MapPin, Phone, Send } from 'lucide-react';
 import { contactService } from '../services/marketplaceService';
 import { useToast } from '../hooks/useAuth';
+import SEOHead from '../components/SEOHead';
+import aptExteriorImg from '../assets/images/apt-exterior.jpg';
 
 export default function ContactPage() {
   const { showToast } = useToast();
@@ -32,6 +34,12 @@ export default function ContactPage() {
 
   return (
     <div className="ea-section-cream py-5">
+      <SEOHead
+        title="Contact EstateAura | Property Enquiries"
+        description="Contact EstateAura about property listings, enquiries, or support."
+        canonicalPath="/contact"
+        image={aptExteriorImg}
+      />
       <div className="container">
         <div className="text-center mb-5">
           <span className="ea-eyebrow">Private Client Concierge</span>
@@ -46,13 +54,13 @@ export default function ContactPage() {
         <div className="row g-4">
           <div className="col-lg-5">
             <div className="ea-section-dark p-4 p-md-5 rounded-3 h-100">
-              <h3 className="text-white fw-bold mb-4">Advisory Offices</h3>
+              <h2 className="h3 text-white fw-bold mb-4 ea-heading-inherit">Advisory Offices</h2>
 
               <div className="d-flex flex-column gap-4">
                 <div className="d-flex gap-3">
                   <MapPin size={22} className="text-gold flex-shrink-0 mt-1" />
                   <div>
-                    <h6 className="text-white fw-bold mb-1">Flagship Headquarters</h6>
+                    <h3 className="h6 text-white fw-bold mb-1 ea-heading-inherit">Flagship Headquarters</h3>
                     <p className="small text-white-50 mb-0">
                       Level 8, Aura Corporate Crest, Road No. 45, Jubilee Hills, Hyderabad 500033
                     </p>
@@ -62,7 +70,7 @@ export default function ContactPage() {
                 <div className="d-flex gap-3">
                   <Phone size={22} className="text-gold flex-shrink-0 mt-1" />
                   <div>
-                    <h6 className="text-white fw-bold mb-1">Telephone</h6>
+                    <h3 className="h6 text-white fw-bold mb-1 ea-heading-inherit">Telephone</h3>
                     <p className="small text-white-50 mb-0">+91 40 4890 2200 / +91 98490 11223</p>
                   </div>
                 </div>
@@ -70,7 +78,7 @@ export default function ContactPage() {
                 <div className="d-flex gap-3">
                   <Mail size={22} className="text-gold flex-shrink-0 mt-1" />
                   <div>
-                    <h6 className="text-white fw-bold mb-1">Email</h6>
+                    <h3 className="h6 text-white fw-bold mb-1 ea-heading-inherit">Email</h3>
                     <p className="small text-white-50 mb-0">concierge@estateaura.in</p>
                   </div>
                 </div>
@@ -78,7 +86,7 @@ export default function ContactPage() {
                 <div className="d-flex gap-3">
                   <Clock size={22} className="text-gold flex-shrink-0 mt-1" />
                   <div>
-                    <h6 className="text-white fw-bold mb-1">Concierge Hours</h6>
+                    <h3 className="h6 text-white fw-bold mb-1 ea-heading-inherit">Concierge Hours</h3>
                     <p className="small text-white-50 mb-0">Monday – Sunday: 9:30 AM – 7:30 PM IST</p>
                   </div>
                 </div>
@@ -88,7 +96,7 @@ export default function ContactPage() {
 
           <div className="col-lg-7">
             <div className="ea-surface p-4 p-md-5">
-              <h4 className="fw-bold mb-3">Send Us a Message</h4>
+              <h2 className="h4 fw-bold mb-3 ea-heading-inherit">Send Us a Message</h2>
               {submitted && (
                 <div className="alert alert-success">
                   Your message has been received and stored in our concierge queue.

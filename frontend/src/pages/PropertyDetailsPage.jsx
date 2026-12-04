@@ -21,6 +21,13 @@ import { useAuth, useFavourites, useToast } from '../hooks/useAuth';
 import { enquiryService } from '../services/marketplaceService';
 import { propertyService } from '../services/propertyService';
 import { formatArea, formatExactINR, formatINR, resolveImageUrl } from '../utils/formatters';
+import SEOHead from '../components/SEOHead';
+
+function propertyMetaDescription(property) {
+  const description = (property.description || '').replace(/\s+/g, ' ').trim();
+  if (description) return description.slice(0, 160);
+  return `View ${property.title} in ${property.locality}, ${property.city}.`;
+}
 
 export default function PropertyDetailsPage() {
   const { id } = useParams();
@@ -80,6 +87,7 @@ export default function PropertyDetailsPage() {
   if (loading) {
     return (
       <div className="container py-5 text-center">
+        <SEOHead title="Property Details | EstateAura" description="Property listing details." noIndex />
         <div className="spinner-border text-warning" role="status" />
       </div>
     );
@@ -88,8 +96,9 @@ export default function PropertyDetailsPage() {
   if (!property) {
     return (
       <div className="container py-5 text-center">
+        <SEOHead title="Property Not Found | EstateAura" description="This property listing is unavailable." noIndex />
         <div className="ea-surface p-5">
-          <h3 className="fw-bold">Property Not Found</h3>
+          <h2 className="h3 fw-bold ea-heading-inherit">Property Not Found</h2>
           <p className="text-muted-luxury">
             This listing may be pending moderation or is no longer available.
           </p>
@@ -106,6 +115,8 @@ export default function PropertyDetailsPage() {
       ? property.images
       : [{ image_url: property.primary_image || '/placeholder-property.svg' }];
   const fav = isFavourite(property.id);
+  const isPublicListing = property.status === 'APPROVED';
+  const seoImage = property.primary_image || property.images?.[0]?.image_url || property.images?.[0]?.file_path;
 
   const handleToggleFav = async () => {
     if (!isAuthenticated) {
@@ -148,6 +159,13 @@ export default function PropertyDetailsPage() {
 
   return (
     <div className="ea-section-cream py-5">
+      <SEOHead
+        title={`${property.title} in ${property.city} | EstateAura`}
+        description={propertyMetaDescription(property)}
+        canonicalPath={`/properties/${property.id}`}
+        image={seoImage ? resolveImageUrl(seoImage) : undefined}
+        noIndex={!isPublicListing}
+      />
       <div className="container">
         {/* Breadcrumb */}
         <nav aria-label="breadcrumb" className="mb-3">
@@ -204,12 +222,13 @@ export default function PropertyDetailsPage() {
           <div className="position-relative rounded overflow-hidden bg-dark" style={{ height: '460px' }}>
             <img
               src={resolveImageUrl(images[activeImgIdx]?.image_url || images[activeImgIdx]?.file_path)}
-              alt={property.title}
+              alt={`${property.title} in ${property.locality}, ${property.city}`}
               className="w-100 h-100"
               style={{ objectFit: 'cover', cursor: 'zoom-in' }}
               onClick={() => setLightboxIdx(activeImgIdx)}
               onError={(e) => {
                 e.currentTarget.src = '/placeholder-property.svg';
+                e.currentTarget.alt = 'Property image unavailable';
               }}
             />
 
@@ -257,7 +276,7 @@ export default function PropertyDetailsPage() {
                 >
                   <img
                     src={resolveImageUrl(img.image_url || img.file_path)}
-                    alt={`Thumbnail ${idx + 1}`}
+                    alt={`${property.title} in ${property.locality}, ${property.city} — photo ${idx + 1}`}
                     className="w-100 h-100"
                     style={{ objectFit: 'cover' }}
                   />
@@ -271,7 +290,7 @@ export default function PropertyDetailsPage() {
         <div className="row g-4">
           <div className="col-lg-8">
             <div className="ea-surface p-4 mb-4">
-              <h4 className="fw-bold mb-3">Key Specifications</h4>
+              <h2 className="h4 fw-bold mb-3 ea-heading-inherit">Key Specifications</h2>
               <div className="row g-3 text-center">
                 <div className="col-6 col-md-3">
                   <div className="p-3 rounded bg-light">
@@ -305,14 +324,14 @@ export default function PropertyDetailsPage() {
             </div>
 
             <div className="ea-surface p-4 mb-4">
-              <h4 className="fw-bold mb-3">About This Property</h4>
+              <h2 className="h4 fw-bold mb-3 ea-heading-inherit">About This Property</h2>
               <p className="text-dark mb-0" style={{ lineHeight: 1.8, whiteSpace: 'pre-line' }}>
                 {property.description}
               </p>
             </div>
 
             <div className="ea-surface p-4">
-              <h4 className="fw-bold mb-3">Amenities &amp; Features</h4>
+              <h2 className="h4 fw-bold mb-3 ea-heading-inherit">Amenities &amp; Features</h2>
               {property.amenities && property.amenities.length > 0 ? (
                 <div className="row g-2">
                   {property.amenities.map((a) => (
@@ -343,7 +362,7 @@ export default function PropertyDetailsPage() {
                   <small className="text-uppercase text-gold fw-bold" style={{ fontSize: '0.7rem' }}>
                     {property.owner_role === 'AGENT' ? 'Verified Agent' : 'Property Owner'}
                   </small>
-                  <h5 className="fw-bold mb-0">{property.owner_name}</h5>
+                  <h2 className="h5 fw-bold mb-0 ea-heading-inherit">{property.owner_name}</h2>
                 </div>
               </div>
 
@@ -358,7 +377,7 @@ export default function PropertyDetailsPage() {
                 </div>
               </div>
 
-              <h6 className="fw-bold mb-3">Send an Enquiry</h6>
+              <h2 className="h6 fw-bold mb-3 ea-heading-inherit">Send an Enquiry</h2>
               <form onSubmit={handleEnquirySubmit} className="d-flex flex-column gap-2">
                 <input
                   type="text"
@@ -408,7 +427,7 @@ export default function PropertyDetailsPage() {
         {/* Similar Properties */}
         {similar.length > 0 && (
           <section className="mt-5 pt-4">
-            <h3 className="ea-section-title mb-3">Similar Properties</h3>
+            <h2 className="ea-section-title mb-3">Similar Properties</h2>
             <div className="row g-4">
               {similar.map((item) => (
                 <div className="col-lg-4 col-md-6" key={item.id}>
@@ -426,6 +445,7 @@ export default function PropertyDetailsPage() {
         onClose={() => setLightboxIdx(null)}
         onPrev={() => setLightboxIdx((prev) => (prev - 1 + images.length) % images.length)}
         onNext={() => setLightboxIdx((prev) => (prev + 1) % images.length)}
+        altBase={`${property.title} in ${property.locality}, ${property.city}`}
       />
     </div>
   );

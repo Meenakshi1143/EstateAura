@@ -27,9 +27,9 @@ export default function Footer() {
           </div>
 
           <div className="col-lg-2 col-md-6">
-            <h6 className="text-white text-uppercase small fw-bold mb-3" style={{ letterSpacing: '0.1em' }}>
+            <h2 className="h6 ea-heading-inherit text-white text-uppercase small fw-bold mb-3" style={{ letterSpacing: '0.1em' }}>
               Explore
-            </h6>
+            </h2>
             <ul className="list-unstyled small d-flex flex-column gap-2">
               <li><Link to="/properties?listing_type=Buy">Buy Properties</Link></li>
               <li><Link to="/properties?listing_type=Rent">Rent Properties</Link></li>
@@ -40,9 +40,9 @@ export default function Footer() {
           </div>
 
           <div className="col-lg-3 col-md-6">
-            <h6 className="text-white text-uppercase small fw-bold mb-3" style={{ letterSpacing: '0.1em' }}>
+            <h2 className="h6 ea-heading-inherit text-white text-uppercase small fw-bold mb-3" style={{ letterSpacing: '0.1em' }}>
               Premier Cities
-            </h6>
+            </h2>
             <ul className="list-unstyled small d-flex flex-column gap-2">
               <li><Link to="/properties?city=Hyderabad">Properties in Hyderabad</Link></li>
               <li><Link to="/properties?city=Visakhapatnam">Properties in Visakhapatnam</Link></li>
@@ -54,9 +54,9 @@ export default function Footer() {
           </div>
 
           <div className="col-lg-3 col-md-6">
-            <h6 className="text-white text-uppercase small fw-bold mb-3" style={{ letterSpacing: '0.1em' }}>
+            <h2 className="h6 ea-heading-inherit text-white text-uppercase small fw-bold mb-3" style={{ letterSpacing: '0.1em' }}>
               Concierge Desk
-            </h6>
+            </h2>
             <ul className="list-unstyled small d-flex flex-column gap-2">
               <li className="d-flex align-items-start gap-2">
                 <MapPin size={16} className="text-gold flex-shrink-0 mt-1" />

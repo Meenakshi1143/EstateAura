@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { resolveImageUrl } from '../utils/formatters';
 
-export default function ImageLightbox({ images, currentIndex, onClose, onPrev, onNext }) {
+export default function ImageLightbox({ images, currentIndex, onClose, onPrev, onNext, altBase = 'Property image' }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -52,10 +52,11 @@ export default function ImageLightbox({ images, currentIndex, onClose, onPrev, o
       <div className="text-center" onClick={(e) => e.stopPropagation()}>
         <img
           src={src}
-          alt={`Property view ${currentIndex + 1}`}
+          alt={`${altBase} — photo ${currentIndex + 1}`}
           className="ea-lightbox-img"
           onError={(e) => {
             e.currentTarget.src = '/placeholder-property.svg';
+            e.currentTarget.alt = 'Property image unavailable';
           }}
         />
         <div className="text-white-50 small mt-3">

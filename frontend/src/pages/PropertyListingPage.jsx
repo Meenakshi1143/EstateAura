@@ -4,6 +4,8 @@ import { ArrowUpDown, Building } from 'lucide-react';
 import PropertyCard from '../components/PropertyCard';
 import PropertyFilters from '../components/PropertyFilters';
 import { propertyService } from '../services/propertyService';
+import SEOHead from '../components/SEOHead';
+import heroVillaImg from '../assets/images/hero-villa.jpg';
 
 const EMPTY_FILTERS = {
   search: '',
@@ -121,9 +123,17 @@ export default function PropertyListingPage() {
       : filters.listing_type === 'Rent'
         ? 'Properties for Rent'
         : 'All Curated Properties';
+  const hasSearchVariants = searchParams.toString().length > 0;
 
   return (
     <div className="ea-section-cream py-5 min-vh-100">
+      <SEOHead
+        title="Property Listings | EstateAura"
+        description="Browse EstateAura property listings for sale, rent, and commercial use."
+        canonicalPath="/properties"
+        image={heroVillaImg}
+        noIndex={hasSearchVariants}
+      />
       <div className="container">
         <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-3">
           <div>
@@ -169,7 +179,7 @@ export default function PropertyListingPage() {
             ) : properties.length === 0 ? (
               <div className="ea-surface p-5 text-center">
                 <Building size={42} className="text-gold mb-3" />
-                <h4 className="fw-bold">No Matching Properties Found</h4>
+                <h2 className="h4 fw-bold ea-heading-inherit">No Matching Properties Found</h2>
                 <p className="text-muted-luxury small mb-3">
                   Try widening your price range, city, or bedroom filters to discover more listings.
                 </p>
@@ -179,6 +189,7 @@ export default function PropertyListingPage() {
               </div>
             ) : (
               <>
+                <h2 className="visually-hidden">Available properties</h2>
                 <div className="row g-4">
                   {properties.map((prop) => (
                     <div className="col-md-6 col-xl-4" key={prop.id}>

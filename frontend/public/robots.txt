@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# Account and private pages use a noindex robots meta tag so crawlers can see it.
+Sitemap: https://estate-aura-olive.vercel.app/sitemap.xml
