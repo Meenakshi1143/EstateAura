@@ -76,6 +76,108 @@ describe('sitemap generation', () => {
     expect(properties.every(({ status }) => status === 'APPROVED')).toBe(true);
   });
 
+  it('normalizes either API environment variable to exactly one /api segment', () => {
+    expect(getSitemapApiBase({
+      VITE_API_BASE_URL: 'https://estate-aura-backend.onrender.com',
+    })).toBe('https://estate-aura-backend.onrender.com/api');
+    expect(getSitemapApiBase({
+      VITE_API_BASE_URL: 'https://estate-aura-backend.onrender.com/api/',
+    })).toBe('https://estate-aura-backend.onrender.com/api');
+    expect(getSitemapApiBase({
+      VITE_API_BASE_URL: 'https://estate-aura-backend.onrender.com/api/api',
+    })).toBe('https://estate-aura-backend.onrender.com/api');
+    expect(getSitemapApiBase({
+      VITE_BACKEND_URL: 'https://estate-aura-backend.onrender.com/',
+    })).toBe('https://estate-aura-backend.onrender.com/api');
+    expect(getSitemapApiBase({
+      VITE_BACKEND_URL: 'https://estate-aura-backend.onrender.com/api',
+    })).toBe('https://estate-aura-backend.onrender.com/api');
+  });
+
+  it('retries transient network failures and 5xx responses, then accepts approved records', async () => {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          properties: [
+            { id: 31, status: 'APPROVED' },
+            { id: 32, status: 'PENDING' },
+            { id: true, status: 'APPROVED' },
+          ],
+          pagination: { pages: 1 },
+        }),
+      });
+
+    const properties = await fetchApprovedProperties('https://api.example.test', {
+      fetchImpl: fetchMock,
+      retryDelayMs: 0,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe('/api/properties');
+    expect(properties.map(({ id }) => id)).toEqual([31]);
+  });
+
+  it('does not retry ordinary 4xx responses and logs only the safe HTTP status', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    const logger = { warn: vi.fn() };
+
+    const properties = await fetchApprovedProperties('https://api.example.test/api', {
+      fetchImpl: fetchMock,
+      logger,
+    });
+
+    expect(properties).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('(HTTP 404)'));
+  });
+
+  it('reports timeouts, invalid JSON, and invalid response structures without leaking error text', async () => {
+    const timeoutLogger = { warn: vi.fn() };
+    const timeoutFetch = vi.fn((_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('private URL or credential detail')));
+    }));
+    await fetchApprovedProperties('https://api.example.test/api', {
+      fetchImpl: timeoutFetch,
+      timeoutMs: 5,
+      maxRetries: 0,
+      logger: timeoutLogger,
+    });
+    expect(timeoutLogger.warn).toHaveBeenCalledWith(expect.stringContaining('(timeout)'));
+    expect(timeoutLogger.warn.mock.calls[0][0]).not.toContain('private URL');
+
+    const bodyTimeoutLogger = { warn: vi.fn() };
+    const bodyTimeoutFetch = vi.fn((_url, { signal }) => Promise.resolve({
+      ok: true,
+      json: () => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('body read aborted')));
+      }),
+    }));
+    await fetchApprovedProperties('https://api.example.test/api', {
+      fetchImpl: bodyTimeoutFetch,
+      timeoutMs: 5,
+      maxRetries: 0,
+      logger: bodyTimeoutLogger,
+    });
+    expect(bodyTimeoutLogger.warn).toHaveBeenCalledWith(expect.stringContaining('(timeout)'));
+
+    const invalidJsonLogger = { warn: vi.fn() };
+    await fetchApprovedProperties('https://api.example.test/api', {
+      fetchImpl: vi.fn().mockResolvedValue({ ok: true, json: async () => { throw new Error('parse detail'); } }),
+      logger: invalidJsonLogger,
+    });
+    expect(invalidJsonLogger.warn).toHaveBeenCalledWith(expect.stringContaining('(invalid JSON)'));
+
+    const invalidShapeLogger = { warn: vi.fn() };
+    await fetchApprovedProperties('https://api.example.test/api', {
+      fetchImpl: vi.fn().mockResolvedValue({ ok: true, json: async () => ({ properties: [] }) }),
+      logger: invalidShapeLogger,
+    });
+    expect(invalidShapeLogger.warn).toHaveBeenCalledWith(expect.stringContaining('(invalid response structure)'));
+  });
+
   it('falls back to static URLs when the Render API is unavailable without inventing property URLs', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error('backend unavailable'));
     const properties = await fetchApprovedProperties('https://estate-aura-api.onrender.com/api', {
@@ -84,7 +186,7 @@ describe('sitemap generation', () => {
     });
     const xml = buildSitemapXml(properties);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(properties).toEqual([]);
     expect(xml).toContain('https://estate-aura-olive.vercel.app/');
     expect(xml).toContain('https://estate-aura-olive.vercel.app/about');

@@ -6,6 +6,9 @@ export const SITE_ORIGIN = 'https://estate-aura-olive.vercel.app';
 const STATIC_PATHS = ['/', '/about', '/contact'];
 const PAGE_SIZE = 50;
 const MAX_PAGES = 1000;
+const DEFAULT_TIMEOUT_MS = 30000;
+const DEFAULT_MAX_RETRIES = 2;
+const DEFAULT_RETRY_DELAY_MS = 300;
 
 export function normalizePropertyId(value) {
   if (typeof value === 'number') {
@@ -43,21 +46,59 @@ function normalizeApiBase(value) {
   }
 }
 
+function withApiPath(value) {
+  const configuredBase = normalizeApiBase(value);
+  if (!configuredBase) return '';
+  // Both variables may contain either the backend origin or its /api base.
+  // Collapse repeated trailing /api segments before using the properties path.
+  const baseWithoutDuplicateApi = configuredBase.replace(/(?:\/api)+$/i, '');
+  return `${baseWithoutDuplicateApi}/api`;
+}
+
 export function getSitemapApiBase(env = {}) {
-  const apiBase = normalizeApiBase(env.VITE_API_BASE_URL);
-  if (apiBase) return apiBase;
-  const backendBase = normalizeApiBase(env.VITE_BACKEND_URL);
-  if (!backendBase) return '';
-  return backendBase.endsWith('/api') ? backendBase : `${backendBase}/api`;
+  return withApiPath(env.VITE_API_BASE_URL) || withApiPath(env.VITE_BACKEND_URL);
+}
+
+class SitemapRequestError extends Error {
+  constructor(reason, { status, transient = false } = {}) {
+    super(reason);
+    this.name = 'SitemapRequestError';
+    this.reason = reason;
+    this.status = status;
+    this.transient = transient;
+  }
 }
 
 async function fetchJsonWithTimeout(fetchImpl, url, timeoutMs) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   try {
-    const response = await fetchImpl(url, { signal: controller.signal });
-    if (!response.ok) throw new Error('Public properties API returned an unsuccessful response.');
-    return await response.json();
+    let response;
+    try {
+      response = await fetchImpl(url, { signal: controller.signal, redirect: 'error' });
+    } catch {
+      if (timedOut) throw new SitemapRequestError('timeout', { transient: true });
+      throw new SitemapRequestError('network failure', { transient: true });
+    }
+
+    if (!response.ok) {
+      const status = Number(response.status) || 0;
+      throw new SitemapRequestError(`HTTP ${status || 'error'}`, {
+        status,
+        transient: status >= 500 && status <= 599,
+      });
+    }
+
+    try {
+      return await response.json();
+    } catch {
+      if (timedOut) throw new SitemapRequestError('timeout', { transient: true });
+      throw new SitemapRequestError('invalid JSON');
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -65,10 +106,16 @@ async function fetchJsonWithTimeout(fetchImpl, url, timeoutMs) {
 
 export async function fetchApprovedProperties(apiBase, {
   fetchImpl = globalThis.fetch,
-  timeoutMs = 12000,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  maxRetries = DEFAULT_MAX_RETRIES,
+  retryDelayMs = DEFAULT_RETRY_DELAY_MS,
+  logger = console,
 } = {}) {
-  const safeBase = normalizeApiBase(apiBase);
+  const safeBase = withApiPath(apiBase);
   if (!safeBase || typeof fetchImpl !== 'function') return [];
+  const retryLimit = Number.isFinite(maxRetries)
+    ? Math.min(DEFAULT_MAX_RETRIES, Math.max(0, Math.floor(maxRetries)))
+    : DEFAULT_MAX_RETRIES;
 
   try {
     const approved = [];
@@ -77,13 +124,22 @@ export async function fetchApprovedProperties(apiBase, {
       const url = new URL(`${safeBase}/properties`);
       url.searchParams.set('page', String(page));
       url.searchParams.set('per_page', String(PAGE_SIZE));
-      const result = await fetchJsonWithTimeout(fetchImpl, url, timeoutMs);
+      let result;
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          result = await fetchJsonWithTimeout(fetchImpl, url, timeoutMs);
+          break;
+        } catch (error) {
+          if (!error.transient || attempt >= retryLimit) throw error;
+          await new Promise((resolveDelay) => setTimeout(resolveDelay, retryDelayMs));
+        }
+      }
       if (!Array.isArray(result?.properties) || !Number.isInteger(result?.pagination?.pages)) {
-        throw new Error('Public properties API returned an invalid sitemap response.');
+        throw new SitemapRequestError('invalid response structure');
       }
       pageCount = result.pagination.pages;
       if (pageCount < 0 || pageCount > MAX_PAGES) {
-        throw new Error('Public properties API returned an invalid page count.');
+        throw new SitemapRequestError('invalid response structure');
       }
       approved.push(...result.properties.filter((property) => (
         property?.status === 'APPROVED' && normalizePropertyId(property.id) !== null
@@ -93,9 +149,10 @@ export async function fetchApprovedProperties(apiBase, {
     const unique = new Map();
     for (const property of approved) unique.set(normalizePropertyId(property.id), property);
     return [...unique.values()];
-  } catch {
+  } catch (error) {
     // A failed or sleeping backend produces a valid static-only sitemap. Never
     // fabricate property IDs or infer listings when the public API is missing.
+    logger.warn(`EstateAura sitemap: property API unavailable (${error.reason || 'request failed'}); using static URLs only.`);
     return [];
   }
 }
@@ -132,9 +189,6 @@ export async function generateSitemap({ root = process.cwd(), env = process.env,
   if (env.VERCEL === '1') {
     const apiBase = getSitemapApiBase(env);
     properties = await fetchApprovedProperties(apiBase, { fetchImpl });
-    if (!properties.length && apiBase) {
-      console.warn('EstateAura sitemap: public property data was unavailable; generated the static pages only.');
-    }
   }
 
   const outputDirectory = resolve(root, 'dist');
