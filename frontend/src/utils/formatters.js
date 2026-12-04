@@ -1,5 +1,9 @@
 const BACKEND_ORIGIN = import.meta.env.VITE_BACKEND_URL ||
-  (import.meta.env.DEV ? 'http://127.0.0.1:5000' : window.location.origin);
+  (import.meta.env.DEV
+    ? 'http://127.0.0.1:5000'
+    : typeof window !== 'undefined'
+      ? window.location.origin
+      : '');
 
 /**
  * Format a numeric INR price into readable Indian Rupee notation (Lakhs / Crores)

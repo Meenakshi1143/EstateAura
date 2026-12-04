@@ -30,13 +30,13 @@ function NoIndexPage({ title, children }) {
   );
 }
 
-export function AppRoutes() {
+export function AppRoutes({ initialData = null } = {}) {
   return (
     <MainLayout>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/properties" element={<PropertyListingPage />} />
-        <Route path="/properties/:id" element={<PropertyDetailsPage />} />
+        <Route path="/properties/:id" element={<PropertyDetailsPage initialData={initialData} />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/login" element={<NoIndexPage title="Log In | EstateAura"><LoginPage /></NoIndexPage>} />
@@ -110,16 +110,22 @@ export function AppRoutes() {
   );
 }
 
-export default function App() {
+export function ApplicationProviders({ children, deferAuthStorage = false }) {
+  return (
+    <ToastProvider>
+      <AuthProvider deferInitialStorage={deferAuthStorage}>
+        <FavouritesProvider>{children}</FavouritesProvider>
+      </AuthProvider>
+    </ToastProvider>
+  );
+}
+
+export default function App({ initialData = null, deferAuthStorage = false }) {
   return (
     <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <FavouritesProvider>
-            <AppRoutes />
-          </FavouritesProvider>
-        </AuthProvider>
-      </ToastProvider>
+      <ApplicationProviders deferAuthStorage={deferAuthStorage}>
+        <AppRoutes initialData={initialData} />
+      </ApplicationProviders>
     </BrowserRouter>
   );
 }

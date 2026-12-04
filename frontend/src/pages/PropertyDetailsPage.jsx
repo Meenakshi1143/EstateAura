@@ -29,18 +29,23 @@ function propertyMetaDescription(property) {
   return `View ${property.title} in ${property.locality}, ${property.city}.`;
 }
 
-export default function PropertyDetailsPage() {
+export default function PropertyDetailsPage({ initialData = null }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
   const { isFavourite, toggleFavourite } = useFavourites();
   const { showToast } = useToast();
 
-  const [property, setProperty] = useState(null);
-  const [similar, setSimilar] = useState([]);
+  const initialProperty = initialData?.property && String(initialData.property.id) === String(id)
+    && initialData.property.status === 'APPROVED'
+    ? initialData.property
+    : null;
+
+  const [property, setProperty] = useState(initialProperty);
+  const [similar, setSimilar] = useState(initialProperty ? (initialData.similar_properties || []) : []);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [lightboxIdx, setLightboxIdx] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialProperty);
   const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
 
   const [enquiry, setEnquiry] = useState({
@@ -63,7 +68,11 @@ export default function PropertyDetailsPage() {
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
+    if (!initialProperty) {
+      setLoading(true);
+      setProperty(null);
+      setSimilar([]);
+    }
     setActiveImgIdx(0);
     propertyService
       .getById(id)
@@ -74,15 +83,15 @@ export default function PropertyDetailsPage() {
         }
       })
       .catch(() => {
-        if (mounted) setProperty(null);
+        if (mounted && !initialProperty) setProperty(null);
       })
       .finally(() => {
-        if (mounted) setLoading(false);
+        if (mounted && !initialProperty) setLoading(false);
       });
     return () => {
       mounted = false;
     };
-  }, [id]);
+  }, [id, initialProperty]);
 
   if (loading) {
     return (
@@ -362,18 +371,18 @@ export default function PropertyDetailsPage() {
                   <small className="text-uppercase text-gold fw-bold" style={{ fontSize: '0.7rem' }}>
                     {property.owner_role === 'AGENT' ? 'Verified Agent' : 'Property Owner'}
                   </small>
-                  <h2 className="h5 fw-bold mb-0 ea-heading-inherit">{property.owner_name}</h2>
+                  <h2 className="h5 fw-bold mb-0 ea-heading-inherit">{property.owner_name || 'Property representative'}</h2>
                 </div>
               </div>
 
               <div className="small d-flex flex-column gap-2 mb-4">
                 <div className="d-flex align-items-center gap-2">
                   <Phone size={15} className="text-gold" />
-                  <span>{property.owner_phone}</span>
+                  {property.owner_phone && <span>{property.owner_phone}</span>}
                 </div>
                 <div className="d-flex align-items-center gap-2">
                   <Mail size={15} className="text-gold" />
-                  <span>{property.owner_email}</span>
+                  {property.owner_email && <span>{property.owner_email}</span>}
                 </div>
               </div>
 

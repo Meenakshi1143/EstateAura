@@ -1,12 +1,27 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import './styles/global.css';
 import App from './App';
 
-createRoot(document.getElementById('root')).render(
+const root = document.getElementById('root');
+let initialData = null;
+try {
+  const stateElement = document.getElementById('ea-prerender-state');
+  initialData = stateElement ? JSON.parse(stateElement.textContent) : null;
+} catch {
+  initialData = null;
+}
+
+const application = (
   <StrictMode>
-    <App />
+    <App initialData={initialData} deferAuthStorage={root?.dataset.prerendered === 'true'} />
   </StrictMode>
 );
+
+if (root?.dataset.prerendered === 'true') {
+  hydrateRoot(root, application);
+} else {
+  createRoot(root).render(application);
+}
