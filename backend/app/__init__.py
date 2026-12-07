@@ -72,10 +72,11 @@ def create_app(config_class=Config):
     app.register_blueprint(admin_bp)
     app.register_blueprint(contact_bp)
 
-    from app.services.schema_guard import ensure_password_reset_columns
+    from app.services.schema_guard import ensure_password_reset_columns, publish_legacy_pending_listings
 
     if not app.config.get('TESTING'):
         ensure_password_reset_columns(app, db)
+        publish_legacy_pending_listings(app, db)
 
     @app.route('/api/health', methods=['GET'])
     def health():

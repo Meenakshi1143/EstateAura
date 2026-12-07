@@ -35,3 +35,22 @@ def ensure_password_reset_columns(app, db) -> None:
             app.logger.warning('Database updated for password reset: %s', '; '.join(statements))
         except Exception as exc:  # never block the API from starting
             app.logger.error('Could not verify password reset columns: %s', exc)
+
+
+def publish_legacy_pending_listings(app, db) -> None:
+    """Listings used to wait for admin approval. New ones now go live at once,
+    so make older listings still stuck on PENDING visible too. Rejected
+    listings stay hidden. Nothing can become PENDING any more, so this is a
+    one-time change in practice and a no-op on later boots."""
+    with app.app_context():
+        try:
+            if 'properties' not in inspect(db.engine).get_table_names():
+                return
+            with db.engine.begin() as conn:
+                result = conn.execute(
+                    text("UPDATE properties SET status = 'APPROVED' WHERE status = 'PENDING'")
+                )
+            if result.rowcount:
+                app.logger.warning('Published %s listing(s) that were waiting for approval.', result.rowcount)
+        except Exception as exc:  # never block the API from starting
+            app.logger.error('Could not publish pending listings: %s', exc)
