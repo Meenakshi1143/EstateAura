@@ -25,8 +25,6 @@ export default function LoginPage() {
         navigate(redirectTo, { replace: true });
       } else if (data.user.role === 'ADMIN') {
         navigate('/dashboard/admin', { replace: true });
-      } else if (data.user.role === 'AGENT') {
-        navigate('/dashboard/agent', { replace: true });
       } else {
         navigate('/dashboard/user', { replace: true });
       }
@@ -54,6 +52,12 @@ export default function LoginPage() {
               {location.state?.registrationSuccess && (
                 <div className="alert alert-success small" role="status">
                   {location.state.registrationSuccess}
+                </div>
+              )}
+
+              {location.state?.passwordResetSuccess && (
+                <div className="alert alert-success small" role="status">
+                  {location.state.passwordResetSuccess}
                 </div>
               )}
 
@@ -95,6 +99,11 @@ export default function LoginPage() {
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
                       required
                     />
+                  </div>
+                  <div className="text-end mt-2">
+                    <Link to="/forgot-password" className="small fw-semibold text-dark text-decoration-underline">
+                      Forgot Password?
+                    </Link>
                   </div>
                 </div>
 

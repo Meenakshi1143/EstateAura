@@ -3,10 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Bath,
   BedDouble,
+  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
   Heart,
+  Hourglass,
   Mail,
   MapPin,
   Maximize2,
@@ -20,7 +22,7 @@ import PropertyCard from '../components/PropertyCard';
 import { useAuth, useFavourites, useToast } from '../hooks/useAuth';
 import { enquiryService } from '../services/marketplaceService';
 import { propertyService } from '../services/propertyService';
-import { formatArea, formatExactINR, formatINR, resolveImageUrl } from '../utils/formatters';
+import { formatArea, formatDate, formatExactINR, formatINR, resolveImageUrl, statusClass, statusLabel } from '../utils/formatters';
 import SEOHead from '../components/SEOHead';
 
 function propertyMetaDescription(property) {
@@ -29,18 +31,23 @@ function propertyMetaDescription(property) {
   return `View ${property.title} in ${property.locality}, ${property.city}.`;
 }
 
-export default function PropertyDetailsPage() {
+export default function PropertyDetailsPage({ initialData = null }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
   const { isFavourite, toggleFavourite } = useFavourites();
   const { showToast } = useToast();
 
-  const [property, setProperty] = useState(null);
-  const [similar, setSimilar] = useState([]);
+  const initialProperty = initialData?.property && String(initialData.property.id) === String(id)
+    && initialData.property.status === 'APPROVED'
+    ? initialData.property
+    : null;
+
+  const [property, setProperty] = useState(initialProperty);
+  const [similar, setSimilar] = useState(initialProperty ? (initialData.similar_properties || []) : []);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [lightboxIdx, setLightboxIdx] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialProperty);
   const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
 
   const [enquiry, setEnquiry] = useState({
@@ -63,7 +70,11 @@ export default function PropertyDetailsPage() {
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
+    if (!initialProperty) {
+      setLoading(true);
+      setProperty(null);
+      setSimilar([]);
+    }
     setActiveImgIdx(0);
     propertyService
       .getById(id)
@@ -74,15 +85,15 @@ export default function PropertyDetailsPage() {
         }
       })
       .catch(() => {
-        if (mounted) setProperty(null);
+        if (mounted && !initialProperty) setProperty(null);
       })
       .finally(() => {
-        if (mounted) setLoading(false);
+        if (mounted && !initialProperty) setLoading(false);
       });
     return () => {
       mounted = false;
     };
-  }, [id]);
+  }, [id, initialProperty]);
 
   if (loading) {
     return (
@@ -116,6 +127,8 @@ export default function PropertyDetailsPage() {
       : [{ image_url: property.primary_image || '/placeholder-property.svg' }];
   const fav = isFavourite(property.id);
   const isPublicListing = property.status === 'APPROVED';
+  const isClosed = property.status === 'SOLD' || property.status === 'RENTED';
+  const isOwnListing = Boolean(user && user.id === property.user_id);
   const seoImage = property.primary_image || property.images?.[0]?.image_url || property.images?.[0]?.file_path;
 
   const handleToggleFav = async () => {
@@ -145,7 +158,7 @@ export default function PropertyDetailsPage() {
         property_id: property.id,
         ...enquiry,
       });
-      showToast('Your enquiry has been sent to the property representative!');
+      showToast('Enquiry sent. You can follow its status in your dashboard.');
       setEnquiry((prev) => ({ ...prev, message: '' }));
     } catch (err) {
       showToast(err.response?.data?.message || 'Could not submit enquiry.', 'error');
@@ -185,18 +198,24 @@ export default function PropertyDetailsPage() {
         {/* Title Header */}
         <div className="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 mb-4">
           <div>
-            <div className="d-flex gap-2 mb-2">
-              <span className="ea-badge-listing">{property.listing_type}</span>
+            <div className="d-flex flex-wrap gap-2 mb-2">
+              <span className="ea-badge-listing">{property.listing_type === 'Rent' ? 'For Rent' : 'For Sale'}</span>
               <span className="ea-badge-type border">{property.property_type}</span>
               {property.status !== 'APPROVED' && (
-                <span className="ea-status-pill ea-status-pending">{property.status}</span>
+                <span className={statusClass(property.status)}>{statusLabel(property.status)}</span>
               )}
+              {property.is_sample && <span className="ea-badge-sample">Sample listing</span>}
             </div>
             <h1 className="ea-section-title mb-1">{property.title}</h1>
             <p className="text-muted-luxury d-flex align-items-center gap-1 mb-0">
               <MapPin size={16} className="text-gold" />
               <span>{property.address}, {property.locality}, {property.city}</span>
             </p>
+            {property.created_at && (
+              <p className="small text-muted-luxury d-flex align-items-center gap-1 mt-1 mb-0">
+                <CalendarDays size={14} /> Posted on {formatDate(property.created_at)}
+              </p>
+            )}
           </div>
 
           <div className="text-lg-end">
@@ -216,6 +235,29 @@ export default function PropertyDetailsPage() {
             </button>
           </div>
         </div>
+
+        {property.status === 'PENDING' && (
+          <div className="ea-surface p-3 mb-3 small" style={{ background: 'var(--ea-warning-bg)' }}>
+            <strong>Waiting for admin approval.</strong> Only you{user?.role === 'ADMIN' ? ' (as admin) and the owner' : ''} can see this page until it is approved.
+          </div>
+        )}
+        {property.status === 'REJECTED' && (
+          <div className="ea-surface p-3 mb-3 small" style={{ background: 'var(--ea-danger-bg)' }}>
+            <strong className="text-danger">This listing was rejected.</strong> Reason: {property.rejection_reason || 'Not given.'}{' '}
+            {isOwnListing && <Link to={`/properties/${property.id}/edit`} className="fw-semibold text-danger">Fix and resubmit</Link>}
+          </div>
+        )}
+        {isClosed && (
+          <div className="ea-surface p-3 mb-3 border-start border-4" style={{ borderColor: 'var(--ea-black)' }}>
+            <strong className="text-navy">This property has been {statusLabel(property.status).toLowerCase()}.</strong>{' '}
+            <span className="text-muted-luxury small">It stays here for reference. See similar properties below.</span>
+          </div>
+        )}
+        {property.is_sample && (
+          <div className="ea-surface p-3 mb-3 small" style={{ background: 'var(--ea-warning-bg)' }}>
+            This is a <strong>sample listing</strong> added for demonstration. It is not a real property for sale or rent.
+          </div>
+        )}
 
         {/* Gallery */}
         <div className="ea-surface p-3 mb-4">
@@ -258,7 +300,7 @@ export default function PropertyDetailsPage() {
               className="btn btn-dark btn-sm position-absolute bottom-0 end-0 m-3 opacity-75"
               onClick={() => setLightboxIdx(activeImgIdx)}
             >
-              Click to Enlarge ({activeImgIdx + 1}/{images.length})
+              View photos ({activeImgIdx + 1}/{images.length})
             </button>
           </div>
 
@@ -269,7 +311,7 @@ export default function PropertyDetailsPage() {
                   type="button"
                   key={img.id || idx}
                   className={`p-0 border rounded overflow-hidden flex-shrink-0 ${
-                    idx === activeImgIdx ? 'border-warning border-2' : 'border-0 opacity-75'
+                    idx === activeImgIdx ? 'border-2 border-dark' : 'border-0 opacity-75'
                   }`}
                   style={{ width: '110px', height: '72px' }}
                   onClick={() => setActiveImgIdx(idx)}
@@ -292,6 +334,7 @@ export default function PropertyDetailsPage() {
             <div className="ea-surface p-4 mb-4">
               <h2 className="h4 fw-bold mb-3 ea-heading-inherit">Key Specifications</h2>
               <div className="row g-3 text-center">
+                {Number(property.bedrooms) > 0 && (
                 <div className="col-6 col-md-3">
                   <div className="p-3 rounded bg-light">
                     <BedDouble size={22} className="text-gold mb-1" />
@@ -299,6 +342,7 @@ export default function PropertyDetailsPage() {
                     <small className="text-muted-luxury">Bedrooms</small>
                   </div>
                 </div>
+                )}
                 <div className="col-6 col-md-3">
                   <div className="p-3 rounded bg-light">
                     <Bath size={22} className="text-gold mb-1" />
@@ -320,6 +364,15 @@ export default function PropertyDetailsPage() {
                     <small className="text-muted-luxury">Furnishing</small>
                   </div>
                 </div>
+                {property.property_age && (
+                  <div className="col-6 col-md-3">
+                    <div className="p-3 rounded bg-light">
+                      <Hourglass size={22} className="text-gold mb-1" />
+                      <div className="fw-bold">{property.property_age}</div>
+                      <small className="text-muted-luxury">Property Age</small>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -353,31 +406,55 @@ export default function PropertyDetailsPage() {
             <div className="ea-surface p-4 sticky-top" style={{ top: '90px' }}>
               <div className="d-flex align-items-center gap-3 pb-3 mb-3 border-bottom">
                 <div
-                  className="rounded-circle bg-dark text-gold d-flex align-items-center justify-content-center flex-shrink-0"
+                  className="rounded-circle bg-dark text-white d-flex align-items-center justify-content-center flex-shrink-0"
                   style={{ width: '48px', height: '48px' }}
                 >
                   <UserCheck size={22} />
                 </div>
                 <div>
                   <small className="text-uppercase text-gold fw-bold" style={{ fontSize: '0.7rem' }}>
-                    {property.owner_role === 'AGENT' ? 'Verified Agent' : 'Property Owner'}
+                    {property.owner_role === 'AGENT' ? 'Agent' : 'Property Owner'}
                   </small>
-                  <h2 className="h5 fw-bold mb-0 ea-heading-inherit">{property.owner_name}</h2>
+                  <h2 className="h5 fw-bold mb-0 ea-heading-inherit">{property.owner_name || 'Property representative'}</h2>
                 </div>
               </div>
 
-              <div className="small d-flex flex-column gap-2 mb-4">
-                <div className="d-flex align-items-center gap-2">
-                  <Phone size={15} className="text-gold" />
-                  <span>{property.owner_phone}</span>
-                </div>
-                <div className="d-flex align-items-center gap-2">
-                  <Mail size={15} className="text-gold" />
-                  <span>{property.owner_email}</span>
-                </div>
+              <div className="small d-flex flex-column gap-2 mb-3">
+                {property.owner_phone && (
+                  <div className="d-flex align-items-center gap-2">
+                    <Phone size={15} className="text-gold" />
+                    <span>{property.owner_phone}</span>
+                  </div>
+                )}
+                {property.owner_email && (
+                  <div className="d-flex align-items-center gap-2">
+                    <Mail size={15} className="text-gold" />
+                    <span className="text-break">{property.owner_email}</span>
+                  </div>
+                )}
               </div>
 
-              <h2 className="h6 fw-bold mb-3 ea-heading-inherit">Send an Enquiry</h2>
+              {property.owner_phone && !isOwnListing && (
+                <a
+                  href={`tel:${property.owner_phone.replace(/\s+/g, '')}`}
+                  className="btn btn-obsidian w-100 mb-3 d-inline-flex align-items-center justify-content-center gap-2"
+                >
+                  <Phone size={15} /> Contact Owner
+                </a>
+              )}
+
+              {property.status !== 'APPROVED' && !isOwnListing ? (
+                <div className="small text-muted-luxury border-top pt-3">
+                  Enquiries are open only while a listing is approved and available.
+                </div>
+              ) : isOwnListing ? (
+                <div className="small text-muted-luxury border-top pt-3">
+                  This is your listing. Enquiries from buyers appear in your{' '}
+                  <Link to="/dashboard/user" className="text-gold fw-semibold">dashboard</Link>.
+                </div>
+              ) : (
+              <>
+              <h2 className="h6 fw-bold mb-3 ea-heading-inherit" id="send-enquiry">Send Enquiry</h2>
               <form onSubmit={handleEnquirySubmit} className="d-flex flex-column gap-2">
                 <input
                   type="text"
@@ -417,9 +494,12 @@ export default function PropertyDetailsPage() {
                   disabled={submittingEnquiry}
                 >
                   <Send size={15} />
-                  <span>{submittingEnquiry ? 'Sending...' : 'Request Viewing & Info'}</span>
+                  <span>{submittingEnquiry ? 'Sending...' : 'Send Enquiry'}</span>
                 </button>
+                <small className="text-muted-luxury">Track the reply status in your dashboard.</small>
               </form>
+              </>
+              )}
             </div>
           </div>
         </div>

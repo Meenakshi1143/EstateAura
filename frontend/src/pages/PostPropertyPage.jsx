@@ -38,11 +38,11 @@ export default function PostPropertyPage() {
     setSubmitting(true);
     try {
       if (isEdit) {
-        await propertyService.update(id, formData);
-        showToast('Property updated successfully.');
+        const res = await propertyService.update(id, formData);
+        showToast(res.message || 'Property updated successfully.');
       } else {
-        await propertyService.create(formData);
-        showToast('Property submitted! It is now PENDING admin approval.');
+        const res = await propertyService.create(formData);
+        showToast(res.message || 'Your property has been submitted successfully and is waiting for admin approval.');
       }
       navigate(getDashboardPath());
     } catch (err) {
@@ -73,16 +73,29 @@ export default function PostPropertyPage() {
     <div className="ea-section-cream py-5">
       <div className="container">
         <div className="mb-4">
-          <span className="ea-eyebrow">Seller &amp; Agent Studio</span>
+          <span className="ea-eyebrow">Post a Property</span>
           <h1 className="ea-section-title mb-1">
-            {isEdit ? 'Edit Property Listing' : 'Post a Luxury Property'}
+            {isEdit ? 'Edit Property Listing' : 'Listing Studio'}
           </h1>
           <p className="text-muted-luxury small mb-0">
             {isEdit
               ? 'Update details, pricing, amenities, or upload additional photographs.'
-              : 'All new submissions enter PENDING review and go live publicly upon Admin approval.'}
+              : 'Four quick steps with a live preview of your listing. Our admin team reviews every new listing, and you will get a notification as soon as it is approved.'}
           </p>
         </div>
+
+        {isEdit && initialData?.status === 'REJECTED' && (
+          <div className="ea-surface p-3 mb-4" style={{ background: 'var(--ea-danger-bg)' }}>
+            <strong className="text-danger d-block">This listing was rejected.</strong>
+            <span className="small">Reason: {initialData.rejection_reason || 'Not given.'}</span>
+            <div className="small text-muted-luxury mt-1">Fix the details below and save. The listing goes back to the admin for approval.</div>
+          </div>
+        )}
+        {isEdit && initialData?.status === 'PENDING' && (
+          <div className="ea-surface p-3 mb-4 small" style={{ background: 'var(--ea-warning-bg)' }}>
+            This listing is waiting for admin approval. You can still make changes.
+          </div>
+        )}
 
         <PropertyForm
           initialData={initialData}
@@ -90,7 +103,7 @@ export default function PostPropertyPage() {
           onSubmit={handleSubmit}
           onDeleteExistingImage={isEdit ? handleDeleteExistingImage : undefined}
           submitting={submitting}
-          submitLabel={isEdit ? 'Save Changes' : 'Submit Property for Approval'}
+          submitLabel={isEdit ? (initialData?.status === 'REJECTED' ? 'Save and Resubmit' : 'Save Changes') : 'Submit for Approval'}
         />
       </div>
     </div>

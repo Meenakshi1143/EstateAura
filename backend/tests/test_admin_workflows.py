@@ -10,6 +10,7 @@ def test_admin_enquiries_are_searchable_paginated_and_status_is_admin_only(clien
     agent_token, _ = register_and_get_token(client, 'agent-enquiry@test.com', role='AGENT')
     admin_token = login_and_get_token(client, 'admin@estateaura.test', 'Admin@123')
     prop = _create_sample_property(client, owner_token, title='Harbor View Villa').get_json()['property']
+    client.put(f"/api/admin/properties/{prop['id']}/approve", headers={'Authorization': f'Bearer {admin_token}'})
     created = client.post('/api/enquiries', headers={'Authorization': f'Bearer {sender_token}'}, json={
         'property_id': prop['id'], 'name': sender['full_name'], 'email': sender['email'],
         'phone': sender['phone'], 'message': 'Please arrange a property viewing.',

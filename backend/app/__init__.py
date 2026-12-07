@@ -3,8 +3,10 @@ from pathlib import Path
 from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
+from werkzeug.middleware.proxy_fix import ProxyFix
 from app.config import Config
 from app.models import db, migrate
+from app.services.password_reset_limiter import PasswordResetRateLimiter
 
 jwt = JWTManager()
 
@@ -12,6 +14,10 @@ jwt = JWTManager()
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
+    # Render terminates public traffic at one trusted reverse proxy. Normalize
+    # its forwarded client address so per-IP limits see the visitor, not proxy.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
+    app.extensions['password_reset_rate_limiter'] = PasswordResetRateLimiter()
 
     if os.getenv('APP_ENV', '').strip().lower() == 'production':
         short_secrets = [
@@ -58,6 +64,7 @@ def create_app(config_class=Config):
     from app.routes.enquiry_routes import enquiry_bp
     from app.routes.admin_routes import admin_bp
     from app.routes.contact_routes import contact_bp
+    from app.routes.notification_routes import notification_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(property_bp)
@@ -65,6 +72,16 @@ def create_app(config_class=Config):
     app.register_blueprint(enquiry_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(contact_bp)
+    app.register_blueprint(notification_bp)
+
+    from app.services.schema_guard import (
+        ensure_marketplace_columns,
+        ensure_password_reset_columns,
+    )
+
+    if not app.config.get('TESTING'):
+        ensure_password_reset_columns(app, db)
+        ensure_marketplace_columns(app, db)
 
     @app.route('/api/health', methods=['GET'])
     def health():

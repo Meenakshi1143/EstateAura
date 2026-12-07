@@ -1,7 +1,8 @@
 from datetime import date, datetime, time
 from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
-from app.models import db
+from app.models import db, utcnow
+from app.models.notification import notify
 from app.models.interaction import ContactMessage, Enquiry
 from app.models.property import Property
 from app.models.user import User
@@ -38,6 +39,9 @@ def dashboard():
         'pending_properties': Property.query.filter_by(status='PENDING').count(),
         'approved_properties': Property.query.filter_by(status='APPROVED').count(),
         'rejected_properties': Property.query.filter_by(status='REJECTED').count(),
+        'sold_properties': Property.query.filter_by(status='SOLD').count(),
+        'rented_properties': Property.query.filter_by(status='RENTED').count(),
+        'new_enquiries': Enquiry.query.filter_by(status='NEW').count(),
         'total_enquiries': Enquiry.query.count(),
         'total_contact_messages': ContactMessage.query.count(),
     }
@@ -132,9 +136,20 @@ def delete_user(user_id: int):
 def list_all_properties():
     status = (request.args.get('status') or '').strip().upper()
     query = Property.query
-    if status in ('PENDING', 'APPROVED', 'REJECTED'):
+    if status in ('PENDING', 'APPROVED', 'REJECTED', 'SOLD', 'RENTED'):
         query = query.filter_by(status=status)
     props = query.order_by(Property.created_at.desc(), Property.id.desc()).all()
+    return jsonify({'properties': [p.to_dict(include_details=True) for p in props]}), 200
+
+
+@admin_bp.route('/properties/pending', methods=['GET'])
+@role_required('ADMIN')
+def list_pending_properties():
+    props = (
+        Property.query.filter_by(status='PENDING')
+        .order_by(Property.created_at.desc(), Property.id.desc())
+        .all()
+    )
     return jsonify({'properties': [p.to_dict(include_details=True) for p in props]}), 200
 
 
@@ -147,6 +162,15 @@ def approve_property(property_id: int):
 
     prop.status = 'APPROVED'
     prop.rejection_reason = None
+    prop.approved_by = get_current_user().id
+    prop.approved_at = utcnow()
+    notify(
+        prop.user_id,
+        'Property approved',
+        'Your property has been approved! Your listing is now visible to all users on EstateAura.',
+        property_id=prop.id,
+        kind='APPROVED',
+    )
     db.session.commit()
     return jsonify({
         'message': 'Property approved successfully.',
@@ -162,10 +186,38 @@ def reject_property(property_id: int):
         return jsonify({'message': 'Property not found.'}), 404
 
     payload = request.get_json(silent=True) or {}
+    reason = str(payload.get('reason') or '').strip()[:300] or 'Does not meet listing guidelines.'
     prop.status = 'REJECTED'
-    prop.rejection_reason = (payload.get('reason') or 'Does not meet listing guidelines.').strip()
+    prop.rejection_reason = reason
+    prop.approved_by = None
+    prop.approved_at = None
+    notify(
+        prop.user_id,
+        'Property rejected',
+        'Your property submission was rejected. Please review the rejection reason and update your listing.',
+        property_id=prop.id,
+        kind='REJECTED',
+    )
     db.session.commit()
     return jsonify({
         'message': 'Property rejected.',
         'property': prop.to_dict(include_details=True),
     }), 200
+
+
+@admin_bp.route('/sample-listings', methods=['POST'])
+@role_required('ADMIN')
+def load_sample_listings():
+    from app.services.sample_listings import add_sample_listings
+
+    added = add_sample_listings()
+    return jsonify({'message': f'Added {added} sample listing(s).', 'added': added}), 200
+
+
+@admin_bp.route('/sample-listings', methods=['DELETE'])
+@role_required('ADMIN')
+def clear_sample_listings():
+    from app.services.sample_listings import remove_sample_listings
+
+    removed = remove_sample_listings()
+    return jsonify({'message': f'Removed {removed} sample listing(s).', 'removed': removed}), 200
