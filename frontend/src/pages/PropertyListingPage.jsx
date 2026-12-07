@@ -122,7 +122,7 @@ export default function PropertyListingPage() {
       ? 'Properties for Sale'
       : filters.listing_type === 'Rent'
         ? 'Properties for Rent'
-        : 'Explore Properties';
+        : 'All Curated Properties';
   const hasSearchVariants = searchParams.toString().length > 0;
 
   return (
@@ -217,8 +217,8 @@ export default function PropertyListingPage() {
                             className="page-link"
                             style={
                               p === pagination.page
-                                ? { backgroundColor: 'var(--ea-ink)', borderColor: 'var(--ea-ink)', color: '#fff' }
-                                : { color: 'var(--ea-ink)' }
+                                ? { backgroundColor: '#111111', borderColor: '#C8A45D', color: '#C8A45D' }
+                                : { color: '#111111' }
                             }
                             onClick={() => handlePageChange(p)}
                           >

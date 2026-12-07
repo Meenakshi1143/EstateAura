@@ -20,12 +20,6 @@ vi.mock('../services/marketplaceService', async (importOriginal) => {
     adminService: { ...actual.adminService, getDashboard: vi.fn(), getUsers: vi.fn(), getProperties: vi.fn(),
       getEnquiries: vi.fn(), updateEnquiryStatus: vi.fn() },
     contactService: { ...actual.contactService, listAdmin: vi.fn() },
-    notificationService: {
-      list: vi.fn().mockResolvedValue({ notifications: [], unread_count: 0 }),
-      unreadCount: vi.fn().mockResolvedValue({ unread_count: 0 }),
-      markRead: vi.fn(),
-      markAllRead: vi.fn(),
-    },
   };
 });
 
@@ -42,8 +36,6 @@ vi.mock('../services/authService', () => ({
   authService: {
     login: vi.fn(),
     register: vi.fn(),
-    forgotPassword: vi.fn(),
-    resetPassword: vi.fn(),
     getProfile: vi.fn(),
     updateProfile: vi.fn(),
   },
@@ -76,7 +68,9 @@ function renderWithProviders(
             getDashboardPath: () =>
               user?.role === 'ADMIN'
                 ? '/dashboard/admin'
-                : '/dashboard/user',
+                : user?.role === 'AGENT'
+                  ? '/dashboard/agent'
+                  : '/dashboard/user',
           }}
         >
           <FavouritesContext.Provider
@@ -134,11 +128,10 @@ describe('EstateAura Frontend Marketplace', () => {
 
   it('renders HomePage hero, search tabs, and navigation links', async () => {
     renderWithProviders(<AppRoutes />, { route: '/' });
-    expect(screen.getByRole('heading', { name: /Find Your Perfect Place to Call Home/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Buy' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Rent' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Sell' })).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Explore Properties' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: /Find Your Dream Property/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buy' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rent' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Commercial' })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getAllByText('Aurum Crest 4 BHK Sky Villa').length).toBeGreaterThan(0);
@@ -178,85 +171,6 @@ describe('EstateAura Frontend Marketplace', () => {
     expect(screen.getByRole('button', { name: /Buyer \/ Owner/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Real Estate Agent/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Admin/i })).not.toBeInTheDocument();
-  });
-
-  it('shows a Forgot Password link on Login', () => {
-    renderWithProviders(<AppRoutes />, { route: '/login' });
-    expect(screen.getByRole('link', { name: 'Forgot Password?' })).toHaveAttribute('href', '/forgot-password');
-  });
-
-  it('requires a valid email address on Forgot Password', () => {
-    renderWithProviders(<AppRoutes />, { route: '/forgot-password' });
-    const email = screen.getByLabelText('Email Address');
-    expect(email).toHaveAttribute('type', 'email');
-    expect(email).toBeRequired();
-  });
-
-  it('submits a valid email and displays the generic forgot-password response', async () => {
-    authService.forgotPassword.mockResolvedValue({
-      message: 'If an account exists for that email, password reset instructions will be sent.',
-    });
-    renderWithProviders(<AppRoutes />, { route: '/forgot-password' });
-    fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'member@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('If an account exists');
-    expect(authService.forgotPassword).toHaveBeenCalledWith('member@example.com');
-  });
-
-  it('shows the safe service-unavailable message on forgot-password errors', async () => {
-    authService.forgotPassword.mockRejectedValue({
-      response: { status: 503, data: { message: 'Password reset email is temporarily unavailable.' } },
-    });
-    renderWithProviders(<AppRoutes />, { route: '/forgot-password' });
-    fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'member@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('temporarily unavailable');
-  });
-
-  it('checks password confirmation and completes reset back to Login', async () => {
-    authService.resetPassword.mockResolvedValue({ message: 'Password reset successful.' });
-    renderWithProviders(<AppRoutes />, { route: '/reset-password#token=valid-opaque-reset-token-1234567890' });
-
-    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'NewPassword456' } });
-    fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: 'NewPassword456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }));
-
-    expect(await screen.findByRole('heading', { name: 'Sign In to EstateAura' })).toBeInTheDocument();
-    expect(authService.resetPassword).toHaveBeenCalledWith({
-      token: 'valid-opaque-reset-token-1234567890',
-      password: 'NewPassword456',
-      confirm_password: 'NewPassword456',
-    });
-    expect(await screen.findByRole('status')).toHaveTextContent('Password reset successful');
-  });
-
-  it('does not submit a reset when the password confirmation differs', async () => {
-    renderWithProviders(<AppRoutes />, { route: '/reset-password#token=valid-opaque-reset-token-1234567890' });
-    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'NewPassword456' } });
-    fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: 'DifferentPassword789' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Passwords do not match.');
-    expect(authService.resetPassword).not.toHaveBeenCalled();
-  });
-
-  it('shows a backend invalid-link error on Reset Password', async () => {
-    authService.resetPassword.mockRejectedValue({
-      response: { status: 400, data: { message: 'This password reset link is invalid or has expired.' } },
-    });
-    renderWithProviders(<AppRoutes />, { route: '/reset-password#token=valid-opaque-reset-token-1234567890' });
-    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'NewPassword456' } });
-    fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: 'NewPassword456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('invalid or has expired');
-  });
-
-  it('shows an invalid-link state when Reset Password has no token', () => {
-    renderWithProviders(<AppRoutes />, { route: '/reset-password' });
-    expect(screen.getByText('This reset link is incomplete or expired. Request a new link.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Set New Password' })).toBeDisabled();
   });
 
   it('registers without signing in and sends the user to Login with a success message', async () => {
@@ -386,7 +300,7 @@ describe('EstateAura Frontend Marketplace', () => {
           <AuthContext.Provider value={{ login: loginMock }}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/dashboard/user" element={<h1>Shared dashboard destination</h1>} />
+              <Route path="/dashboard/agent" element={<h1>Agent dashboard destination</h1>} />
             </Routes>
           </AuthContext.Provider>
         </ToastProvider>
@@ -401,7 +315,7 @@ describe('EstateAura Frontend Marketplace', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
 
-    expect(await screen.findByRole('heading', { name: 'Shared dashboard destination' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Agent dashboard destination' })).toBeInTheDocument();
   });
 
   it('shows admin property enquiries and their current status', async () => {

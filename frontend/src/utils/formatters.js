@@ -1,9 +1,5 @@
 const BACKEND_ORIGIN = import.meta.env.VITE_BACKEND_URL ||
-  (import.meta.env.DEV
-    ? 'http://127.0.0.1:5000'
-    : typeof window !== 'undefined'
-      ? window.location.origin
-      : '');
+  (import.meta.env.DEV ? 'http://127.0.0.1:5000' : window.location.origin);
 
 /**
  * Format a numeric INR price into readable Indian Rupee notation (Lakhs / Crores)
@@ -73,44 +69,11 @@ export function formatDate(isoStr) {
 export const PROPERTY_TYPES = ['Apartment', 'Villa', 'Independent House', 'Plot', 'Commercial'];
 export const LISTING_TYPES = ['Buy', 'Rent'];
 export const FURNISHING_OPTIONS = ['Furnished', 'Semi-Furnished', 'Unfurnished'];
-export const PROPERTY_AGES = ['Under Construction', 'New (0-1 years)', '1-5 years', '5-10 years', '10+ years'];
-export const ENQUIRY_STATUSES = ['NEW', 'CONTACTED', 'IN_PROGRESS', 'CLOSED'];
 export const POPULAR_CITIES = [
-  'Visakhapatnam',
   'Hyderabad',
+  'Visakhapatnam',
   'Vijayawada',
   'Bengaluru',
   'Chennai',
-  'Pune',
+  'Mumbai',
 ];
-
-const STATUS_LABELS = {
-  APPROVED: 'Approved',
-  PENDING: 'Pending',
-  REJECTED: 'Rejected',
-  SOLD: 'Sold',
-  RENTED: 'Rented',
-  NEW: 'New',
-  CONTACTED: 'Contacted',
-  IN_PROGRESS: 'In progress',
-  CLOSED: 'Closed',
-};
-
-export function statusLabel(status) {
-  return STATUS_LABELS[status] || status || '';
-}
-
-export function statusClass(status) {
-  return `ea-status-pill ea-status-${String(status || '').toLowerCase()}`;
-}
-
-export function timeAgo(isoStr) {
-  if (!isoStr) return '';
-  const then = new Date(isoStr).getTime();
-  if (Number.isNaN(then)) return '';
-  const days = Math.floor((Date.now() - then) / 86400000);
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 30) return `${days} days ago`;
-  return formatDate(isoStr);
-}

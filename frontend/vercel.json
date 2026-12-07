@@ -1,19 +1,8 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/properties/:id/edit", "destination": "/app-shell.html" },
-    { "source": "/properties", "destination": "/app-shell.html" },
-    { "source": "/post-property", "destination": "/app-shell.html" },
-    { "source": "/login", "destination": "/app-shell.html" },
-    { "source": "/register", "destination": "/app-shell.html" },
-    { "source": "/forgot-password", "destination": "/app-shell.html" },
-    { "source": "/reset-password", "destination": "/app-shell.html" },
-    { "source": "/profile", "destination": "/app-shell.html" },
-    { "source": "/notifications", "destination": "/app-shell.html" },
-    { "source": "/dashboard/user", "destination": "/app-shell.html" },
-    { "source": "/dashboard/agent", "destination": "/app-shell.html" },
-    { "source": "/dashboard/admin", "destination": "/app-shell.html" },
-    { "source": "/dashboard/admin/enquiries", "destination": "/app-shell.html" },
-    { "source": "/dashboard/admin/contact-messages", "destination": "/app-shell.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }

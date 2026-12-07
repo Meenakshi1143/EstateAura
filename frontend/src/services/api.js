@@ -1,9 +1,7 @@
 import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.DEV
-    ? 'http://127.0.0.1:5000/api'
-    : `${typeof window !== 'undefined' ? window.location.origin : 'https://estate-aura-olive.vercel.app'}/api`);
+  (import.meta.env.DEV ? 'http://127.0.0.1:5000/api' : `${window.location.origin}/api`);
 
 const api = axios.create({
   baseURL: API_BASE_URL,

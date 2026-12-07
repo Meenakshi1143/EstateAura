@@ -12,14 +12,12 @@ import PropertyDetailsPage from './pages/PropertyDetailsPage';
 import PostPropertyPage from './pages/PostPropertyPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
 import ProfilePage from './pages/ProfilePage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import UserDashboardPage from './pages/UserDashboardPage';
+import AgentDashboardPage from './pages/AgentDashboardPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
-import NotificationsPage from './pages/NotificationsPage';
 import AdminEnquiriesPage from './pages/AdminEnquiriesPage';
 import AdminContactMessagesPage from './pages/AdminContactMessagesPage';
 
@@ -32,19 +30,17 @@ function NoIndexPage({ title, children }) {
   );
 }
 
-export function AppRoutes({ initialData = null } = {}) {
+export function AppRoutes() {
   return (
     <MainLayout>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/properties" element={<PropertyListingPage />} />
-        <Route path="/properties/:id" element={<PropertyDetailsPage initialData={initialData} />} />
+        <Route path="/properties/:id" element={<PropertyDetailsPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/login" element={<NoIndexPage title="Log In | EstateAura"><LoginPage /></NoIndexPage>} />
         <Route path="/register" element={<NoIndexPage title="Create an Account | EstateAura"><RegisterPage /></NoIndexPage>} />
-        <Route path="/forgot-password" element={<NoIndexPage title="Forgot Password | EstateAura"><ForgotPasswordPage /></NoIndexPage>} />
-        <Route path="/reset-password" element={<NoIndexPage title="Reset Password | EstateAura"><ResetPasswordPage /></NoIndexPage>} />
 
         <Route
           path="/post-property"
@@ -77,19 +73,9 @@ export function AppRoutes({ initialData = null } = {}) {
           }
         />
         <Route
-          path="/notifications"
-          element={
-            <NoIndexPage title="Notifications | EstateAura">
-              <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
-                <NotificationsPage />
-              </ProtectedRoute>
-            </NoIndexPage>
-          }
-        />
-        <Route
           path="/dashboard/user"
           element={
-            <NoIndexPage title="My Dashboard | EstateAura">
+            <NoIndexPage title="User Dashboard | EstateAura">
               <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
                 <UserDashboardPage />
               </ProtectedRoute>
@@ -99,9 +85,9 @@ export function AppRoutes({ initialData = null } = {}) {
         <Route
           path="/dashboard/agent"
           element={
-            <NoIndexPage title="My Dashboard | EstateAura">
-              <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
-                <UserDashboardPage />
+            <NoIndexPage title="Agent Dashboard | EstateAura">
+              <ProtectedRoute allowedRoles={['AGENT', 'ADMIN']}>
+                <AgentDashboardPage />
               </ProtectedRoute>
             </NoIndexPage>
           }
@@ -124,22 +110,16 @@ export function AppRoutes({ initialData = null } = {}) {
   );
 }
 
-export function ApplicationProviders({ children, deferAuthStorage = false }) {
-  return (
-    <ToastProvider>
-      <AuthProvider deferInitialStorage={deferAuthStorage}>
-        <FavouritesProvider>{children}</FavouritesProvider>
-      </AuthProvider>
-    </ToastProvider>
-  );
-}
-
-export default function App({ initialData = null, deferAuthStorage = false }) {
+export default function App() {
   return (
     <BrowserRouter>
-      <ApplicationProviders deferAuthStorage={deferAuthStorage}>
-        <AppRoutes initialData={initialData} />
-      </ApplicationProviders>
+      <ToastProvider>
+        <AuthProvider>
+          <FavouritesProvider>
+            <AppRoutes />
+          </FavouritesProvider>
+        </AuthProvider>
+      </ToastProvider>
     </BrowserRouter>
   );
 }

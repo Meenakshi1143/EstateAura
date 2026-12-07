@@ -36,10 +36,6 @@ export const propertyService = {
     const { data } = await api.delete(`/properties/${propertyId}/images/${imageId}`);
     return data;
   },
-  async updateStatus(id, status) {
-    const { data } = await api.put(`/properties/${id}/status`, { status });
-    return data;
-  },
   async getAmenities() {
     const { data } = await api.get('/properties/amenities');
     return data;

@@ -32,12 +32,12 @@ export function ToastProvider({ children }) {
             style={{
               backgroundColor:
                 toast.variant === 'error'
-                  ? 'var(--ea-danger)'
+                  ? '#b83232'
                   : toast.variant === 'warning'
-                    ? 'var(--ea-warning)'
-                    : 'var(--ea-ink)',
+                    ? '#b7791f'
+                    : '#111111',
               color: '#ffffff',
-              borderLeft: '4px solid var(--ea-gold)',
+              borderLeft: '4px solid #C8A45D',
             }}
           >
             <span className="small fw-medium">{toast.message}</span>
