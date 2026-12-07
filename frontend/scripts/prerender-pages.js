@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, loadEnv } from 'vite';
@@ -82,12 +82,28 @@ export function replaceRoot(template, appHtml, initialData = null, prerendered =
   );
 }
 
+// The dev server renders imported images as /src/assets/... paths. Those files
+// don't exist in the production build, and hydration keeps the server's src
+// attributes, so swap each one for its hashed file in dist/assets.
+let builtAssetNames = null;
+async function rewriteSourceAssetUrls(root, html) {
+  if (!html.includes('/src/assets/')) return html;
+  if (!builtAssetNames) {
+    builtAssetNames = await readdir(resolve(root, 'dist/assets')).catch(() => []);
+  }
+  return html.replace(/\/src\/assets\/(?:[\w-]+\/)*([\w-]+)\.(\w+)/g, (match, base, ext) => {
+    const built = builtAssetNames.find((name) => name.startsWith(`${base}-`) && name.endsWith(`.${ext}`));
+    return built ? `/assets/${built}` : match;
+  });
+}
+
 async function writeRouteHtml(root, template, route, rendered, initialData, renderSEOHead) {
+  rendered = { ...rendered, appHtml: await rewriteSourceAssetUrls(root, rendered.appHtml) };
   const html = replaceRoot(replaceSeoHead(template, rendered.metadata, renderSEOHead), rendered.appHtml, initialData);
   const relative = route === '/' ? 'index.html' : `${route.slice(1)}/index.html`;
   const output = resolve(root, 'dist', relative);
   await mkdir(dirname(output), { recursive: true });
-  await writeFile(output, html, 'utf8');
+  await writeFile(output, await rewriteSourceAssetUrls(root, html), 'utf8');
   return output;
 }
 
