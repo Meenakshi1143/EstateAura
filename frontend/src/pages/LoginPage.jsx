@@ -25,8 +25,6 @@ export default function LoginPage() {
         navigate(redirectTo, { replace: true });
       } else if (data.user.role === 'ADMIN') {
         navigate('/dashboard/admin', { replace: true });
-      } else if (data.user.role === 'AGENT') {
-        navigate('/dashboard/agent', { replace: true });
       } else {
         navigate('/dashboard/user', { replace: true });
       }

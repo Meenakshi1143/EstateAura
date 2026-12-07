@@ -21,11 +21,15 @@ export const enquiryService = {
     return data;
   },
   async getMyEnquiries() {
-    const { data } = await api.get('/enquiries/my-enquiries');
+    const { data } = await api.get('/enquiries/my');
     return data;
   },
   async getReceivedEnquiries() {
     const { data } = await api.get('/enquiries/received');
+    return data;
+  },
+  async updateStatus(id, status) {
+    const { data } = await api.put(`/enquiries/${id}/status`, { status });
     return data;
   },
 };
@@ -68,6 +72,18 @@ export const adminService = {
   },
   async approveProperty(id) {
     const { data } = await api.put(`/admin/properties/${id}/approve`);
+    return data;
+  },
+  async getPendingProperties() {
+    const { data } = await api.get('/admin/properties/pending');
+    return data;
+  },
+  async loadSampleListings() {
+    const { data } = await api.post('/admin/sample-listings');
+    return data;
+  },
+  async removeSampleListings() {
+    const { data } = await api.delete('/admin/sample-listings');
     return data;
   },
   async rejectProperty(id, reason = '') {

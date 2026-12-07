@@ -38,6 +38,9 @@ def dashboard():
         'pending_properties': Property.query.filter_by(status='PENDING').count(),
         'approved_properties': Property.query.filter_by(status='APPROVED').count(),
         'rejected_properties': Property.query.filter_by(status='REJECTED').count(),
+        'sold_properties': Property.query.filter_by(status='SOLD').count(),
+        'rented_properties': Property.query.filter_by(status='RENTED').count(),
+        'new_enquiries': Enquiry.query.filter_by(status='NEW').count(),
         'total_enquiries': Enquiry.query.count(),
         'total_contact_messages': ContactMessage.query.count(),
     }
@@ -132,9 +135,20 @@ def delete_user(user_id: int):
 def list_all_properties():
     status = (request.args.get('status') or '').strip().upper()
     query = Property.query
-    if status in ('PENDING', 'APPROVED', 'REJECTED'):
+    if status in ('PENDING', 'APPROVED', 'REJECTED', 'SOLD', 'RENTED'):
         query = query.filter_by(status=status)
     props = query.order_by(Property.created_at.desc(), Property.id.desc()).all()
+    return jsonify({'properties': [p.to_dict(include_details=True) for p in props]}), 200
+
+
+@admin_bp.route('/properties/pending', methods=['GET'])
+@role_required('ADMIN')
+def list_pending_properties():
+    props = (
+        Property.query.filter_by(status='PENDING')
+        .order_by(Property.created_at.desc(), Property.id.desc())
+        .all()
+    )
     return jsonify({'properties': [p.to_dict(include_details=True) for p in props]}), 200
 
 
@@ -169,3 +183,21 @@ def reject_property(property_id: int):
         'message': 'Property rejected.',
         'property': prop.to_dict(include_details=True),
     }), 200
+
+
+@admin_bp.route('/sample-listings', methods=['POST'])
+@role_required('ADMIN')
+def load_sample_listings():
+    from app.services.sample_listings import add_sample_listings
+
+    added = add_sample_listings()
+    return jsonify({'message': f'Added {added} sample listing(s).', 'added': added}), 200
+
+
+@admin_bp.route('/sample-listings', methods=['DELETE'])
+@role_required('ADMIN')
+def clear_sample_listings():
+    from app.services.sample_listings import remove_sample_listings
+
+    removed = remove_sample_listings()
+    return jsonify({'message': f'Removed {removed} sample listing(s).', 'removed': removed}), 200

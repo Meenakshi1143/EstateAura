@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import {
   FURNISHING_OPTIONS,
+  PROPERTY_AGES,
   POPULAR_CITIES,
   formatArea,
   formatExactINR,
@@ -232,6 +233,7 @@ export default function PropertyForm({
     bathrooms: 2,
     area_sqft: '',
     furnishing: 'Semi-Furnished',
+    property_age: '',
     description: '',
     owner_name: user?.full_name || '',
     owner_phone: user?.phone || '',
@@ -260,6 +262,7 @@ export default function PropertyForm({
         bathrooms: initialData.bathrooms ?? 2,
         area_sqft: initialData.area_sqft || '',
         furnishing: initialData.furnishing || 'Semi-Furnished',
+        property_age: initialData.property_age || '',
         description: initialData.description || '',
         owner_name: initialData.owner_name || user?.full_name || '',
         owner_phone: initialData.owner_phone || user?.phone || '',
@@ -388,6 +391,7 @@ export default function PropertyForm({
     setError('');
     const fd = new FormData();
     Object.entries(form).forEach(([key, val]) => {
+      if (key === 'property_age' && (!val || form.property_type === 'Plot')) return;
       fd.append(key, key === 'amenities' ? JSON.stringify(val) : val);
     });
     photos.forEach((p) => fd.append('images', p.file));
@@ -538,6 +542,26 @@ export default function PropertyForm({
                     ))}
                   </div>
                 </>
+              )}
+
+              {form.property_type !== 'Plot' && (
+                <div className="mt-3">
+                  <span className="form-label fw-semibold small d-block">Property Age</span>
+                  <div className="d-flex flex-wrap gap-2" role="radiogroup" aria-label="Property Age">
+                    {PROPERTY_AGES.map((age) => (
+                      <button
+                        type="button"
+                        key={age}
+                        role="radio"
+                        aria-checked={form.property_age === age}
+                        className={`ea-chip ${form.property_age === age ? 'active' : ''}`}
+                        onClick={() => setField('property_age', form.property_age === age ? '' : age)}
+                      >
+                        {age}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
             </section>
           )}

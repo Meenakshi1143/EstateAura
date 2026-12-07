@@ -11,6 +11,11 @@ from app.utils.auth_helpers import get_current_user, get_optional_user
 
 property_bp = Blueprint('properties', __name__, url_prefix='/api/properties')
 
+# Search only shows listings that are still available. A sold or rented
+# listing keeps its own page (with a badge) so shared links don't break.
+PUBLIC_DETAIL_STATUSES = {'APPROVED', 'SOLD', 'RENTED'}
+OWNER_SETTABLE_STATUSES = {'APPROVED', 'SOLD', 'RENTED'}
+
 
 def _extract_property_payload():
     """Support both multipart/form-data (with images) and application/json."""
@@ -151,7 +156,7 @@ def get_property(property_id: int):
         return jsonify({'message': 'Property not found.'}), 404
 
     viewer = get_optional_user()
-    if prop.status != 'APPROVED':
+    if prop.status not in PUBLIC_DETAIL_STATUSES:
         if not viewer or (viewer.id != prop.user_id and viewer.role != 'ADMIN'):
             return jsonify({'message': 'Property not found or awaiting approval.'}), 404
 
@@ -203,6 +208,7 @@ def create_property():
         owner_name=data['owner_name'].strip(),
         owner_phone=data['owner_phone'].strip(),
         owner_email=data['owner_email'].strip(),
+        property_age=data.get('property_age') or None,
         status='APPROVED',
     )
     _sync_amenities(prop, amenities)
@@ -260,7 +266,7 @@ def create_property():
 
     db.session.commit()
     return jsonify({
-        'message': 'Property submitted successfully and is pending admin approval.',
+        'message': 'Property published successfully. It is now live.',
         'property': prop.to_dict(include_details=True),
     }), 201
 
@@ -300,6 +306,7 @@ def update_property(property_id: int):
     prop.owner_name = data['owner_name'].strip()
     prop.owner_phone = data['owner_phone'].strip()
     prop.owner_email = data['owner_email'].strip()
+    prop.property_age = data.get('property_age') or None
 
     _sync_amenities(prop, amenities)
 
@@ -354,6 +361,35 @@ def update_property(property_id: int):
         'message': 'Property updated successfully.',
         'property': prop.to_dict(include_details=True),
     }), 200
+
+
+@property_bp.route('/<int:property_id>/status', methods=['PUT'])
+@jwt_required()
+def update_listing_status(property_id: int):
+    """Owner marks a listing Sold / Rented, or back to available."""
+    user = get_current_user()
+    if not user:
+        return jsonify({'message': 'Authentication required.'}), 401
+
+    prop = db.session.get(Property, property_id)
+    if not prop:
+        return jsonify({'message': 'Property not found.'}), 404
+    if prop.user_id != user.id and user.role != 'ADMIN':
+        return jsonify({'message': 'You are not authorized to change this property.'}), 403
+    if prop.status == 'REJECTED' and user.role != 'ADMIN':
+        return jsonify({'message': 'This listing was rejected by an admin and cannot be changed.'}), 400
+
+    status = str((request.get_json(silent=True) or {}).get('status', '')).strip().upper()
+    if status not in OWNER_SETTABLE_STATUSES:
+        return jsonify({'message': 'Status must be one of APPROVED, SOLD or RENTED.'}), 400
+    if status == 'SOLD' and prop.listing_type != 'Buy':
+        return jsonify({'message': 'Only sale listings can be marked as sold.'}), 400
+    if status == 'RENTED' and prop.listing_type != 'Rent':
+        return jsonify({'message': 'Only rental listings can be marked as rented.'}), 400
+
+    prop.status = status
+    db.session.commit()
+    return jsonify({'message': 'Listing status updated.', 'property': prop.to_dict(include_details=True)}), 200
 
 
 @property_bp.route('/<int:property_id>', methods=['DELETE'])

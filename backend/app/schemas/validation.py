@@ -54,6 +54,9 @@ class ProfileUpdateSchema(Schema):
     password = fields.Str(validate=validate.Length(min=6, max=128))
 
 
+ALLOWED_PROPERTY_AGES = ['Under Construction', 'New (0-1 years)', '1-5 years', '5-10 years', '10+ years']
+
+
 class PropertyInputSchema(Schema):
     title = fields.Str(required=True, validate=validate.Length(min=3, max=200))
     property_type = fields.Str(required=True, validate=validate.OneOf(ALLOWED_PROPERTY_TYPES))
@@ -70,6 +73,7 @@ class PropertyInputSchema(Schema):
     owner_name = fields.Str(required=True, validate=validate.Length(min=2, max=120))
     owner_phone = fields.Str(required=True, validate=validate_phone)
     owner_email = fields.Email(required=True)
+    property_age = fields.Str(load_default=None, allow_none=True, validate=validate.OneOf(ALLOWED_PROPERTY_AGES + ['']))
 
 
 class EnquirySchema(Schema):

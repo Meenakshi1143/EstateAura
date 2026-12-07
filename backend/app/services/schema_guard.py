@@ -54,3 +54,39 @@ def publish_legacy_pending_listings(app, db) -> None:
                 app.logger.warning('Published %s listing(s) that were waiting for approval.', result.rowcount)
         except Exception as exc:  # never block the API from starting
             app.logger.error('Could not publish pending listings: %s', exc)
+
+
+PROPERTY_STATUS_VALUES = ('PENDING', 'APPROVED', 'REJECTED', 'SOLD', 'RENTED')
+
+
+def ensure_marketplace_columns(app, db) -> None:
+    """Add Property Age and the sample-listing flag, and allow the Sold /
+    Rented statuses on MySQL, where the status column is an ENUM. Only adds
+    things; existing rows and values are kept."""
+    with app.app_context():
+        try:
+            inspector = inspect(db.engine)
+            if 'properties' not in inspector.get_table_names():
+                return
+            columns = {col['name']: col for col in inspector.get_columns('properties')}
+            statements = []
+            if 'property_age' not in columns:
+                statements.append('ALTER TABLE properties ADD COLUMN property_age VARCHAR(30) NULL')
+            if 'is_sample' not in columns:
+                statements.append('ALTER TABLE properties ADD COLUMN is_sample BOOLEAN NOT NULL DEFAULT 0')
+            if db.engine.dialect.name == 'mysql' and 'status' in columns:
+                current = getattr(columns['status']['type'], 'enums', None) or []
+                if current and not set(PROPERTY_STATUS_VALUES).issubset(set(current)):
+                    values = list(current) + [v for v in PROPERTY_STATUS_VALUES if v not in current]
+                    enum_sql = ', '.join(f"'{v}'" for v in values)
+                    statements.append(
+                        f"ALTER TABLE properties MODIFY COLUMN status ENUM({enum_sql}) NOT NULL DEFAULT 'PENDING'"
+                    )
+            if not statements:
+                return
+            with db.engine.begin() as conn:
+                for statement in statements:
+                    conn.execute(text(statement))
+            app.logger.warning('Database updated for marketplace features: %s', '; '.join(statements))
+        except Exception as exc:  # never block the API from starting
+            app.logger.error('Could not verify marketplace columns: %s', exc)

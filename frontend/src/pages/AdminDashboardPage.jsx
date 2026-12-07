@@ -14,7 +14,7 @@ import {
 import { useAuth, useToast } from '../hooks/useAuth';
 import { adminService } from '../services/marketplaceService';
 import { propertyService } from '../services/propertyService';
-import { formatDate, formatINR, resolveImageUrl } from '../utils/formatters';
+import { formatDate, formatINR, resolveImageUrl, statusClass, statusLabel } from '../utils/formatters';
 
 export default function AdminDashboardPage() {
   const { user } = useAuth();
@@ -100,6 +100,17 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleSamples = async (action) => {
+    if (action === 'remove' && !window.confirm('Remove all sample listings? Real listings are not affected.')) return;
+    try {
+      const res = action === 'add' ? await adminService.loadSampleListings() : await adminService.removeSampleListings();
+      showToast(res.message);
+      loadAdminData();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not update sample listings.', 'error');
+    }
+  };
+
   const regularUsers = users.filter((u) => u.role === 'USER');
   const agents = users.filter((u) => u.role === 'AGENT');
 
@@ -108,8 +119,8 @@ export default function AdminDashboardPage() {
       <div className="container">
         <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
           <div>
-            <span className="ea-eyebrow">Administrative Command</span>
-            <h1 className="ea-section-title mb-0">EstateAura Admin Console</h1>
+            <span className="ea-eyebrow">Admin</span>
+            <h1 className="ea-section-title mb-0">EstateAura Admin Dashboard</h1>
             <small className="text-muted-luxury">Signed in as {user?.email}</small>
           </div>
           <Link to="/post-property" className="btn btn-gold btn-sm">
@@ -120,6 +131,20 @@ export default function AdminDashboardPage() {
         <div className="d-flex flex-wrap gap-2 mb-4">
           <Link className="btn btn-outline-dark-luxury btn-sm" to="/dashboard/admin/enquiries">Manage all enquiries</Link>
           <Link className="btn btn-outline-dark-luxury btn-sm" to="/dashboard/admin/contact-messages">Contact messages</Link>
+          <button type="button" className="btn btn-outline-dark-luxury btn-sm" onClick={() => setStatusFilter('PENDING')}>
+            Pending review ({stats.pending_properties ?? 0})
+          </button>
+        </div>
+
+        <div className="ea-surface p-3 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+          <div className="small">
+            <strong className="text-navy">Sample listings</strong>
+            <span className="text-muted-luxury"> · 24 demo properties across 6 cities, each marked &quot;Sample listing&quot;. Add them to fill the site, remove them when real listings arrive.</span>
+          </div>
+          <div className="d-flex gap-2 flex-shrink-0">
+            <button type="button" className="btn btn-gold btn-sm" onClick={() => handleSamples('add')}>Add samples</button>
+            <button type="button" className="btn btn-outline-dark-luxury btn-sm" onClick={() => handleSamples('remove')}>Remove samples</button>
+          </div>
         </div>
 
         {/* Stat Cards */}
@@ -128,11 +153,14 @@ export default function AdminDashboardPage() {
             { label: 'Total Users', value: stats.total_users, icon: Users },
             { label: 'Total Agents', value: stats.total_agents, icon: Users },
             { label: 'Total Properties', value: stats.total_properties, icon: Building2 },
+            { label: 'Live Listings', value: stats.approved_properties, icon: CheckCircle2 },
             { label: 'Pending Review', value: stats.pending_properties, icon: Clock },
-            { label: 'Approved Live', value: stats.approved_properties, icon: CheckCircle2 },
+            { label: 'Rejected', value: stats.rejected_properties, icon: X },
+            { label: 'Sold / Rented', value: (stats.sold_properties || 0) + (stats.rented_properties || 0), icon: Check },
             { label: 'Total Enquiries', value: stats.total_enquiries, icon: Mail },
+            { label: 'New Enquiries', value: stats.new_enquiries, icon: Mail },
           ].map((item) => (
-            <div className="col-6 col-md-4 col-lg-2" key={item.label}>
+            <div className="col-6 col-md-4 col-lg-3" key={item.label}>
               <div className="ea-stat-card h-100">
                 <item.icon size={18} className="text-gold mb-1" />
                 <div className="small text-muted-luxury">{item.label}</div>
@@ -149,7 +177,7 @@ export default function AdminDashboardPage() {
             className={`btn btn-sm ${activeTab === 'properties' ? 'btn-obsidian' : 'btn-outline-dark-luxury'}`}
             onClick={() => setActiveTab('properties')}
           >
-            Property Moderation ({properties.length})
+            Listings ({properties.length})
           </button>
           <button
             type="button"
@@ -194,6 +222,8 @@ export default function AdminDashboardPage() {
                     <option value="PENDING">Pending Only</option>
                     <option value="APPROVED">Approved Only</option>
                     <option value="REJECTED">Rejected Only</option>
+                    <option value="SOLD">Sold</option>
+                    <option value="RENTED">Rented</option>
                   </select>
                 </div>
 
@@ -238,21 +268,12 @@ export default function AdminDashboardPage() {
                           </td>
                           <td className="fw-semibold">{formatINR(prop.price, prop.listing_type)}</td>
                           <td>
-                            <span
-                              className={`ea-status-pill ${
-                                prop.status === 'APPROVED'
-                                  ? 'ea-status-approved'
-                                  : prop.status === 'REJECTED'
-                                    ? 'ea-status-rejected'
-                                    : 'ea-status-pending'
-                              }`}
-                            >
-                              {prop.status}
-                            </span>
+                            <span className={statusClass(prop.status)}>{statusLabel(prop.status)}</span>
+                            {prop.is_sample && <span className="ea-badge-sample ms-1">Sample</span>}
                           </td>
                           <td className="text-end">
                             <div className="d-inline-flex gap-1">
-                              {prop.status !== 'APPROVED' && (
+                              {(prop.status === 'PENDING' || prop.status === 'REJECTED') && (
                                 <button
                                   type="button"
                                   className="btn btn-sm btn-success"
@@ -262,7 +283,7 @@ export default function AdminDashboardPage() {
                                   <Check size={14} />
                                 </button>
                               )}
-                              {prop.status !== 'REJECTED' && (
+                              {(prop.status === 'PENDING' || prop.status === 'APPROVED') && (
                                 <button
                                   type="button"
                                   className="btn btn-sm btn-warning"

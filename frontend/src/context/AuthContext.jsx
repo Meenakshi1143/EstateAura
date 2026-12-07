@@ -92,7 +92,6 @@ export function AuthProvider({ children, deferInitialStorage = false }) {
   const getDashboardPath = () => {
     if (!user) return '/login';
     if (user.role === 'ADMIN') return '/dashboard/admin';
-    if (user.role === 'AGENT') return '/dashboard/agent';
     return '/dashboard/user';
   };
 

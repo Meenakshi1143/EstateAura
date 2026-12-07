@@ -9,6 +9,8 @@ from app.utils.auth_helpers import get_current_user
 
 enquiry_bp = Blueprint('enquiries', __name__, url_prefix='/api/enquiries')
 
+ENQUIRY_STATUSES = {'NEW', 'CONTACTED', 'IN_PROGRESS', 'CLOSED'}
+
 
 @enquiry_bp.route('', methods=['POST'])
 @jwt_required()
@@ -24,8 +26,10 @@ def create_enquiry():
         return jsonify({'message': 'Validation error.', 'errors': err.messages}), 400
 
     prop = db.session.get(Property, data['property_id'])
-    if not prop:
+    if not prop or prop.status not in ('APPROVED', 'SOLD', 'RENTED'):
         return jsonify({'message': 'Property not found.'}), 404
+    if prop.user_id == user.id:
+        return jsonify({'message': 'You cannot send an enquiry to your own listing.'}), 400
 
     enquiry = Enquiry(
         property_id=prop.id,
@@ -40,6 +44,7 @@ def create_enquiry():
     return jsonify({'message': 'Enquiry submitted successfully.', 'enquiry': enquiry.to_dict()}), 201
 
 
+@enquiry_bp.route('/my', methods=['GET'])
 @enquiry_bp.route('/my-enquiries', methods=['GET'])
 @jwt_required()
 def my_enquiries():
@@ -69,3 +74,28 @@ def received_enquiries():
         .all()
     )
     return jsonify({'enquiries': [e.to_dict() for e in rows]}), 200
+
+
+@enquiry_bp.route('/<int:enquiry_id>/status', methods=['PUT'])
+@jwt_required()
+def update_received_enquiry_status(enquiry_id: int):
+    """The listing owner (or an admin) moves an enquiry along. Changing an
+    enquiry never changes the listing itself, so nothing is auto-sold."""
+    user = get_current_user()
+    if not user:
+        return jsonify({'message': 'Authentication required.'}), 401
+
+    enquiry = db.session.get(Enquiry, enquiry_id)
+    if not enquiry:
+        return jsonify({'message': 'Enquiry not found.'}), 404
+    owner_id = enquiry.property.user_id if enquiry.property else None
+    if owner_id != user.id and user.role != 'ADMIN':
+        return jsonify({'message': 'Only the listing owner can update this enquiry.'}), 403
+
+    status = str((request.get_json(silent=True) or {}).get('status', '')).strip().upper()
+    if status not in ENQUIRY_STATUSES:
+        return jsonify({'message': 'Invalid enquiry status.', 'statuses': sorted(ENQUIRY_STATUSES)}), 400
+
+    enquiry.status = status
+    db.session.commit()
+    return jsonify({'message': 'Enquiry status updated.', 'enquiry': enquiry.to_dict()}), 200

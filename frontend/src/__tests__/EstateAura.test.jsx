@@ -70,9 +70,7 @@ function renderWithProviders(
             getDashboardPath: () =>
               user?.role === 'ADMIN'
                 ? '/dashboard/admin'
-                : user?.role === 'AGENT'
-                  ? '/dashboard/agent'
-                  : '/dashboard/user',
+                : '/dashboard/user',
           }}
         >
           <FavouritesContext.Provider
@@ -130,10 +128,11 @@ describe('EstateAura Frontend Marketplace', () => {
 
   it('renders HomePage hero, search tabs, and navigation links', async () => {
     renderWithProviders(<AppRoutes />, { route: '/' });
-    expect(screen.getByRole('heading', { name: /Find Your Dream Property/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Buy' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rent' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Commercial' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Find Your Perfect Place to Call Home/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Buy' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Rent' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Sell' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Explore Properties' }).length).toBeGreaterThan(0);
 
     await waitFor(() => {
       expect(screen.getAllByText('Aurum Crest 4 BHK Sky Villa').length).toBeGreaterThan(0);
@@ -381,7 +380,7 @@ describe('EstateAura Frontend Marketplace', () => {
           <AuthContext.Provider value={{ login: loginMock }}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/dashboard/agent" element={<h1>Agent dashboard destination</h1>} />
+              <Route path="/dashboard/user" element={<h1>Shared dashboard destination</h1>} />
             </Routes>
           </AuthContext.Provider>
         </ToastProvider>
@@ -396,7 +395,7 @@ describe('EstateAura Frontend Marketplace', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
 
-    expect(await screen.findByRole('heading', { name: 'Agent dashboard destination' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Shared dashboard destination' })).toBeInTheDocument();
   });
 
   it('shows admin property enquiries and their current status', async () => {

@@ -18,7 +18,6 @@ import ProfilePage from './pages/ProfilePage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import UserDashboardPage from './pages/UserDashboardPage';
-import AgentDashboardPage from './pages/AgentDashboardPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminEnquiriesPage from './pages/AdminEnquiriesPage';
 import AdminContactMessagesPage from './pages/AdminContactMessagesPage';
@@ -79,7 +78,7 @@ export function AppRoutes({ initialData = null } = {}) {
         <Route
           path="/dashboard/user"
           element={
-            <NoIndexPage title="User Dashboard | EstateAura">
+            <NoIndexPage title="My Dashboard | EstateAura">
               <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
                 <UserDashboardPage />
               </ProtectedRoute>
@@ -89,9 +88,9 @@ export function AppRoutes({ initialData = null } = {}) {
         <Route
           path="/dashboard/agent"
           element={
-            <NoIndexPage title="Agent Dashboard | EstateAura">
-              <ProtectedRoute allowedRoles={['AGENT', 'ADMIN']}>
-                <AgentDashboardPage />
+            <NoIndexPage title="My Dashboard | EstateAura">
+              <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
+                <UserDashboardPage />
               </ProtectedRoute>
             </NoIndexPage>
           }

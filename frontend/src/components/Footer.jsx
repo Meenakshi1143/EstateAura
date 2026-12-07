@@ -5,24 +5,21 @@ export default function Footer() {
   return (
     <footer className="ea-footer pt-5 pb-4 mt-auto">
       <div className="container">
-        <div className="row g-4 pb-4 border-bottom border-secondary border-opacity-25">
+        <div className="row g-4 pb-4 border-bottom ">
           <div className="col-lg-4 col-md-6">
             <div className="d-flex align-items-center gap-2 mb-3">
               <span className="ea-brand-monogram">E</span>
-              <span
-                className="text-white fw-bold"
-                style={{ fontFamily: 'var(--ea-font-display)', fontSize: '1.6rem' }}
-              >
+              <span className="ea-brand-name">
                 Estate<span className="text-gold">Aura</span>
               </span>
             </div>
             <p className="small mb-3" style={{ lineHeight: 1.7 }}>
-              India&apos;s curated luxury real estate marketplace connecting discerning homebuyers,
-              investors, verified agents, and property owners across premier metropolitan corridors.
+              One marketplace to buy, rent and sell property. Search homes, plots and workspaces,
+              and list your own from the same account.
             </p>
             <div className="d-inline-flex align-items-center gap-2 text-gold small fw-semibold">
               <ShieldCheck size={16} />
-              <span>Admin-Verified Listings &amp; Transparent Pricing</span>
+              <span>Moderated listings, direct owner contact</span>
             </div>
           </div>
 
@@ -31,17 +28,18 @@ export default function Footer() {
               Explore
             </h2>
             <ul className="list-unstyled small d-flex flex-column gap-2">
+              <li><Link to="/properties">Explore Properties</Link></li>
               <li><Link to="/properties?listing_type=Buy">Buy Properties</Link></li>
               <li><Link to="/properties?listing_type=Rent">Rent Properties</Link></li>
               <li><Link to="/properties?property_type=Commercial">Commercial Spaces</Link></li>
-              <li><Link to="/post-property">Post a Property</Link></li>
+              <li><Link to="/post-property">Add a Property</Link></li>
               <li><Link to="/about">About EstateAura</Link></li>
             </ul>
           </div>
 
           <div className="col-lg-3 col-md-6">
             <h2 className="h6 ea-heading-inherit text-white text-uppercase small fw-bold mb-3" style={{ letterSpacing: '0.1em' }}>
-              Premier Cities
+              Cities
             </h2>
             <ul className="list-unstyled small d-flex flex-column gap-2">
               <li><Link to="/properties?city=Hyderabad">Properties in Hyderabad</Link></li>
@@ -49,13 +47,13 @@ export default function Footer() {
               <li><Link to="/properties?city=Vijayawada">Properties in Vijayawada</Link></li>
               <li><Link to="/properties?city=Bengaluru">Properties in Bengaluru</Link></li>
               <li><Link to="/properties?city=Chennai">Properties in Chennai</Link></li>
-              <li><Link to="/properties?city=Mumbai">Properties in Mumbai</Link></li>
+              <li><Link to="/properties?city=Pune">Properties in Pune</Link></li>
             </ul>
           </div>
 
           <div className="col-lg-3 col-md-6">
             <h2 className="h6 ea-heading-inherit text-white text-uppercase small fw-bold mb-3" style={{ letterSpacing: '0.1em' }}>
-              Concierge Desk
+              Contact
             </h2>
             <ul className="list-unstyled small d-flex flex-column gap-2">
               <li className="d-flex align-items-start gap-2">
@@ -72,15 +70,15 @@ export default function Footer() {
               </li>
               <li className="mt-2">
                 <Link to="/contact" className="btn btn-outline-gold btn-sm">
-                  Contact Concierge
+                  Send a Message
                 </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-center pt-3 small text-secondary">
-          <span>&copy; {new Date().getFullYear()} EstateAura Luxury Real Estate Pvt. Ltd. All rights reserved.</span>
+        <div className="d-flex flex-column flex-md-row justify-content-between align-items-center pt-3 small text-muted-luxury">
+          <span>&copy; {new Date().getFullYear()} EstateAura. All rights reserved.</span>
           <div className="d-flex gap-3 mt-2 mt-md-0">
             <Link to="/about">Privacy &amp; Trust</Link>
             <Link to="/contact">Support</Link>
