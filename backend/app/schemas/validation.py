@@ -1,5 +1,5 @@
 import re
-from marshmallow import Schema, ValidationError, fields, validates_schema, validate
+from marshmallow import Schema, ValidationError, fields, validate
 
 ALLOWED_PROPERTY_TYPES = ('Apartment', 'Villa', 'Independent House', 'Plot', 'Commercial')
 ALLOWED_LISTING_TYPES = ('Buy', 'Rent')
@@ -30,21 +30,6 @@ class LoginSchema(Schema):
     password = fields.Str(required=True, validate=validate.Length(min=1))
 
 
-class ForgotPasswordSchema(Schema):
-    email = fields.Email(required=True)
-
-
-class ResetPasswordSchema(Schema):
-    token = fields.Str(required=True, validate=validate.Length(min=32, max=128))
-    password = fields.Str(required=True, validate=validate.Length(min=6, max=128))
-    confirm_password = fields.Str(required=True, validate=validate.Length(min=6, max=128))
-
-    @validates_schema
-    def validate_password_confirmation(self, data, **kwargs):
-        if data.get('password') != data.get('confirm_password'):
-            raise ValidationError({'confirm_password': ['Passwords do not match.']})
-
-
 class ProfileUpdateSchema(Schema):
     full_name = fields.Str(validate=validate.Length(min=2, max=120))
     phone = fields.Str(validate=validate_phone)
@@ -52,9 +37,6 @@ class ProfileUpdateSchema(Schema):
     company_name = fields.Str(allow_none=True, validate=validate.Length(max=150))
     bio = fields.Str(allow_none=True, validate=validate.Length(max=1000))
     password = fields.Str(validate=validate.Length(min=6, max=128))
-
-
-ALLOWED_PROPERTY_AGES = ['Under Construction', 'New (0-1 years)', '1-5 years', '5-10 years', '10+ years']
 
 
 class PropertyInputSchema(Schema):
@@ -73,7 +55,6 @@ class PropertyInputSchema(Schema):
     owner_name = fields.Str(required=True, validate=validate.Length(min=2, max=120))
     owner_phone = fields.Str(required=True, validate=validate_phone)
     owner_email = fields.Email(required=True)
-    property_age = fields.Str(load_default=None, allow_none=True, validate=validate.OneOf(ALLOWED_PROPERTY_AGES + ['']))
 
 
 class EnquirySchema(Schema):

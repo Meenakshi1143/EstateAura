@@ -4,9 +4,6 @@ from app.models import db, utcnow
 
 class User(db.Model):
     __tablename__ = 'users'
-    __table_args__ = (
-        db.Index('uq_users_password_reset_token_hash', 'password_reset_token_hash', unique=True),
-    )
 
     id = db.Column(db.Integer, primary_key=True)
     full_name = db.Column(db.String(120), nullable=False)
@@ -22,15 +19,12 @@ class User(db.Model):
     city = db.Column(db.String(100), nullable=True)
     company_name = db.Column(db.String(150), nullable=True)
     bio = db.Column(db.Text, nullable=True)
-    password_reset_token_hash = db.Column(db.String(64), nullable=True)
-    password_reset_expires_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
     properties = db.relationship(
         'Property',
         back_populates='owner',
-        foreign_keys='Property.user_id',
         cascade='all, delete-orphan',
         lazy='dynamic',
     )

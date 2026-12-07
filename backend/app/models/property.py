@@ -80,21 +80,17 @@ class Property(db.Model):
     owner_phone = db.Column(db.String(25), nullable=False)
     owner_email = db.Column(db.String(150), nullable=False)
     status = db.Column(
-        db.Enum('PENDING', 'APPROVED', 'REJECTED', 'SOLD', 'RENTED', name='property_status_enum'),
+        db.Enum('PENDING', 'APPROVED', 'REJECTED', name='property_status_enum'),
         nullable=False,
         default='PENDING',
         index=True,
     )
     is_featured = db.Column(db.Boolean, nullable=False, default=False, index=True)
-    property_age = db.Column(db.String(30), nullable=True)
-    is_sample = db.Column(db.Boolean, nullable=False, default=False)
     rejection_reason = db.Column(db.String(300), nullable=True)
-    approved_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
-    approved_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
-    owner = db.relationship('User', back_populates='properties', foreign_keys=[user_id])
+    owner = db.relationship('User', back_populates='properties')
     images = db.relationship(
         'PropertyImage',
         back_populates='property',
@@ -141,8 +137,6 @@ class Property(db.Model):
             'furnishing': self.furnishing,
             'status': self.status,
             'is_featured': self.is_featured,
-            'property_age': self.property_age,
-            'is_sample': bool(self.is_sample),
             'primary_image': primary,
             'owner_name': self.owner_name,
             'owner_role': self.owner.role if self.owner else 'USER',
@@ -155,7 +149,6 @@ class Property(db.Model):
                 'owner_phone': self.owner_phone,
                 'owner_email': self.owner_email,
                 'rejection_reason': self.rejection_reason,
-                'approved_at': self.approved_at.isoformat() if self.approved_at else None,
                 'images': imgs,
                 'amenities': [a.name for a in self.amenities],
             })

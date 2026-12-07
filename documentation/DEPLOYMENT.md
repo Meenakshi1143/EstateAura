@@ -26,16 +26,6 @@ Provider limits can change. Check the linked official pages again when you creat
 
 This combination is low-cost for a student demonstration, but it is not a reliable always-on production setup: Render sleeps, and TiDB/Cloudinary quotas can limit service. Keep a separate backup. Do not enable spending limits or paid plans unless you choose to do so.
 
-### Other hosting choices checked
-
-| Provider | Current option | How it compares for EstateAura |
-| --- | --- | --- |
-| Railway | Free includes $1/month of usage, up to 0.5 GB RAM and a 0.5 GB persistent volume per project; MySQL can run as a single-node service. Services sleep after roughly 5–10 minutes without outbound activity and wake on request. The service stops when its $1 credit is used. No card is required for Free. | Technically a compact Flask + MySQL deployment is possible, but database, backend, storage, and egress all consume the same small credit. It is less predictable than TiDB's separate database quota and Render's free web-service allocation. [Railway Free plan](https://docs.railway.com/pricing/free-plan). |
-| Aiven | Its current MySQL page says new free MySQL services are no longer available. The lowest listed managed MySQL plan is Developer at $5/month, with 8 GB storage, 1 CPU and 1 GB RAM; it is always on. | A straightforward low-cost option if a native MySQL service and persisted database are more important than staying at $0. Confirm regional availability and final price before creating it. [Aiven MySQL plans](https://aiven.io/pricing/mysql), [free MySQL retirement notice](https://aiven.io/free-mysql-database-retired). |
-| PlanetScale | No free database plan is currently offered; new databases require a paid plan. | Not a free choice for this project. [PlanetScale free-plan status](https://support.planetscale.com/hc/en-us/articles/32303734121239-Does-PlanetScale-offer-any-free-plans). |
-
-**Recommendation:** for a student project or non-commercial public demo, keep the existing Vercel frontend, use Render Free for Flask, TiDB Cloud Starter for the MySQL-compatible database, and Cloudinary Free for new images. This can be accessed publicly, but it is a demo architecture with cold starts and quotas. For a real estate business or dependable public production service, budget for always-on backend/database hosting and verify the Vercel plan permits the site's use. Vercel's Hobby terms limit use to personal/non-commercial projects; its Pro plan is currently $20/month. Render's paid web service starts at $7/month and Aiven MySQL Developer is listed at $5/month, so a low-cost always-on backend plus native MySQL starts around $12/month before tax/usage, with Vercel Pro adding $20/month if required. Prices and terms can change; confirm them before enabling paid services. [Vercel plans](https://vercel.com/docs/plans/hobby), [Render pricing](https://render.com/pricing), [Aiven pricing](https://aiven.io/pricing/mysql).
-
 ## 1. Prepare the code and GitHub repository
 
 From PowerShell, the current Windows project can be checked with:
@@ -232,33 +222,3 @@ Use your own existing accounts and test records. Do not use sample seed credenti
 - [ ] Free-plan quotas, Render sleep, and temporary Render disk are acceptable for this demo.
 
 Preparation does not create accounts or deploy. Actual provider setup and live verification should happen only after your approval.
-
-## Password reset email configuration
-
-The Flask backend sends password reset links through the official Mailjet Send API v3.1 over HTTPS. SMTP is not used. Add these values to the **Render backend's private environment settings only**; never add Mailjet credentials to Vercel or frontend files:
-
-| Variable | Purpose |
-| --- | --- |
-| `MAILJET_API_KEY` | Mailjet API Key (Basic Auth username). |
-| `MAILJET_SECRET_KEY` | Mailjet Secret Key (Basic Auth password). |
-| `EMAIL_FROM` | Sender email address that Mailjet has validated and activated. |
-| `EMAIL_FROM_NAME` | Sender display name, normally `EstateAura`. |
-| `EMAIL_API_TIMEOUT_SECONDS` | HTTPS connection/read timeout; defaults to 8 seconds and accepts 1–30 seconds. |
-| `FRONTEND_URL` | Public EstateAura Vercel site origin. Production must use HTTPS. |
-| `PASSWORD_RESET_TOKEN_TTL_MINUTES` | Reset link lifetime; defaults to 30 minutes (maximum 120). |
-
-The adapter posts to `https://api.mailjet.com/v3.1/send` with HTTP Basic Auth and the Send API v3.1 `Messages` payload. It sends both plain-text and HTML versions. It requires a 2xx HTTP response, `Messages[0].Status` equal to `success`, and a matching recipient entry before considering the submission accepted. Redirects are rejected, TLS certificate verification is enabled, and provider response bodies and credentials are not logged. See [Mailjet Send API v3.1](https://dev.mailjet.com/email/guides/send-api-v31/) and [Mailjet's endpoint reference](https://dev.mailjet.com/email/reference/send-emails/).
-
-Mailjet requires the `From.Email` sender to be validated and active. A custom domain is not assumed by this project, but Mailjet's sender-verification requirements still need to be completed for the chosen sender address. No real API credentials have been used and real delivery has not been tested. If configuration is missing, the API returns the existing generic temporary-unavailability response. Unknown addresses, accepted submissions, and Mailjet failures receive the same generic `202` response; failed submissions are logged without provider details and the unusable reset token is cleared.
-
-Delivery is synchronous, so the API request waits for Mailjet (up to the configured timeout). Unknown-account requests use the same minimum response window to reduce timing-based account discovery. This avoids a process-local queue losing messages during Render restarts, but makes this endpoint wait at least the configured timeout (8 seconds by default). The endpoint applies in-process limits of 20 requests per IP and 5 per normalized submitted email per hour. The counters are HMAC-keyed and keep no raw email values, but they reset when Render restarts and are not shared across multiple server workers; this is basic abuse protection, not a durable distributed limiter. For a larger public service, use a shared rate-limit store and a durable delivery queue.
-
-### Additive password-reset database migration
-
-The migration adds two nullable columns to `users` and one unique index on the token-hash column. It does not change existing account data. Before applying it to a hosted database, make a backup and confirm the columns and index are not already present. First test against a separate restored copy. Then, from the `backend` folder with the intended hosted database configured privately, run:
-
-```powershell
-flask --app run db upgrade
-```
-
-Do not run this command against local MySQL unless you intentionally choose that database. A fresh database created from the updated `database/schema.sql` already includes the fields, so do not apply this migration to that fresh schema. Never add the database URL, Mailjet API Key or Mailjet Secret Key to GitHub or frontend variables.

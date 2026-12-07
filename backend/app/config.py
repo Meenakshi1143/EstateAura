@@ -69,22 +69,9 @@ class Config:
         if origin.strip()
     ]
 
-    # Mailjet credentials belong only in the Flask host environment.
-    MAILJET_API_KEY = os.getenv('MAILJET_API_KEY', '').strip()
-    MAILJET_SECRET_KEY = os.getenv('MAILJET_SECRET_KEY', '').strip()
-    EMAIL_FROM = os.getenv('EMAIL_FROM', '').strip()
-    EMAIL_FROM_NAME = os.getenv('EMAIL_FROM_NAME', '').strip()
-    EMAIL_API_TIMEOUT_SECONDS = int(os.getenv('EMAIL_API_TIMEOUT_SECONDS', '8'))
-    FRONTEND_URL = os.getenv('FRONTEND_URL', '').strip().rstrip('/')
-    PASSWORD_RESET_TOKEN_TTL_MINUTES = max(1, min(int(os.getenv('PASSWORD_RESET_TOKEN_TTL_MINUTES', '30')), 120))
-    PASSWORD_RESET_RATE_WINDOW_SECONDS = 3600
-    PASSWORD_RESET_IP_MAX_REQUESTS = 20
-    PASSWORD_RESET_ACCOUNT_MAX_REQUESTS = 5
-
 
 class TestingConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = os.getenv('TEST_DATABASE_URL', 'sqlite:///:memory:')
     SQLALCHEMY_ENGINE_OPTIONS = {}
-    EMAIL_API_TIMEOUT_SECONDS = 0
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=30)

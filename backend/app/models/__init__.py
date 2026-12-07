@@ -18,4 +18,3 @@ from app.models.property import (  # noqa: E402, F401
     property_amenities,
 )
 from app.models.interaction import ContactMessage, Enquiry, Favourite  # noqa: E402, F401
-from app.models.notification import Notification  # noqa: E402, F401

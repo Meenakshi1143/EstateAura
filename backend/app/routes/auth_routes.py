@@ -1,10 +1,4 @@
-import hashlib
-import logging
-import secrets
-from datetime import datetime, timedelta, timezone
-from time import monotonic, sleep
-
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
@@ -13,20 +7,10 @@ from flask_jwt_extended import (
 from marshmallow import ValidationError
 from app.models import db
 from app.models.user import User
-from app.schemas.validation import (
-    ForgotPasswordSchema,
-    LoginSchema,
-    ProfileUpdateSchema,
-    RegisterSchema,
-    ResetPasswordSchema,
-)
-from app.services.email_service import is_password_reset_email_configured, send_password_reset_email
+from app.schemas.validation import LoginSchema, ProfileUpdateSchema, RegisterSchema
 from app.utils.auth_helpers import get_current_user
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
-logger = logging.getLogger(__name__)
-RESET_LINK_MESSAGE = 'If an account exists for that email, password reset instructions will be sent.'
-INVALID_RESET_MESSAGE = 'This password reset link is invalid or has expired. Request a new link and try again.'
 
 
 @auth_bp.route('/register', methods=['POST'])
@@ -90,117 +74,6 @@ def login():
         'access_token': access_token,
         'refresh_token': refresh_token,
     }), 200
-
-
-@auth_bp.route('/forgot-password', methods=['POST'])
-def forgot_password():
-    payload = request.get_json(silent=True) or {}
-    try:
-        data = ForgotPasswordSchema().load(payload)
-    except ValidationError as err:
-        return jsonify({'message': 'Enter a valid email address.', 'errors': err.messages}), 400
-
-    email = data['email'].strip().lower()
-    limiter = current_app.extensions['password_reset_rate_limiter']
-    if not limiter.allow(
-        request.remote_addr or 'unknown',
-        email,
-        current_app.config['SECRET_KEY'],
-        window=current_app.config['PASSWORD_RESET_RATE_WINDOW_SECONDS'],
-        ip_limit=current_app.config['PASSWORD_RESET_IP_MAX_REQUESTS'],
-        account_limit=current_app.config['PASSWORD_RESET_ACCOUNT_MAX_REQUESTS'],
-    ):
-        return jsonify({'message': 'Too many reset requests. Please try again later.'}), 429
-
-    # Check this global service condition before looking up the submitted email.
-    # The same status and message are returned for every address if unconfigured.
-    if not is_password_reset_email_configured():
-        return jsonify({
-            'message': 'Password reset email is temporarily unavailable. Please contact support if this continues.'
-        }), 503
-
-    # Use the provider timeout as a minimum response window. Unknown accounts
-    # wait for the same window as a normal API attempt, reducing timing-based
-    # account discovery while keeping all valid-email outcomes identical.
-    request_started = monotonic()
-    response_window = int(current_app.config['EMAIL_API_TIMEOUT_SECONDS'])
-
-    def generic_response():
-        remaining = response_window - (monotonic() - request_started)
-        if remaining > 0:
-            sleep(remaining)
-        return jsonify({'message': RESET_LINK_MESSAGE}), 202
-
-    user = User.query.filter_by(email=email).first()
-    if not user:
-        return generic_response()
-
-    token = secrets.token_urlsafe(32)
-    token_hash = hashlib.sha256(token.encode('utf-8')).hexdigest()
-    ttl_minutes = current_app.config['PASSWORD_RESET_TOKEN_TTL_MINUTES']
-    # MySQL/TiDB DATETIME is timezone-naive; store UTC-naive values consistently.
-    expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=ttl_minutes)
-    user.password_reset_token_hash = token_hash
-    user.password_reset_expires_at = expires_at
-    db.session.commit()
-
-    frontend_url = current_app.config['FRONTEND_URL']
-    reset_url = f"{frontend_url}/reset-password#token={token}"
-    try:
-        # Send synchronously: Render Free can terminate an in-process worker
-        # before it delivers. All valid requests still receive the same response.
-        send_password_reset_email(user.email, reset_url)
-    except Exception:
-        # Keep provider errors, recipient, token and reset URL out of logs and
-        # return the same generic response as an unknown email address.
-        logger.warning('Password reset email delivery failed; details withheld.')
-        try:
-            (User.query.filter_by(id=user.id, password_reset_token_hash=token_hash)
-             .update({User.password_reset_token_hash: None, User.password_reset_expires_at: None},
-                     synchronize_session=False))
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-            logger.warning('Password reset token cleanup failed; details withheld.')
-
-    return generic_response()
-
-
-@auth_bp.route('/reset-password', methods=['POST'])
-def reset_password():
-    payload = request.get_json(silent=True) or {}
-    try:
-        data = ResetPasswordSchema().load(payload)
-    except ValidationError as err:
-        return jsonify({'message': 'Check the new password and confirmation.', 'errors': err.messages}), 400
-
-    token_hash = hashlib.sha256(data['token'].encode('utf-8')).hexdigest()
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    user = User.query.filter(
-        User.password_reset_token_hash == token_hash,
-        User.password_reset_expires_at > now,
-    ).first()
-    if not user:
-        return jsonify({'message': INVALID_RESET_MESSAGE}), 400
-
-    # Consume atomically so two concurrent requests cannot reuse the same token.
-    password_holder = User()
-    password_holder.set_password(data['password'])
-    result = User.query.filter(
-        User.id == user.id,
-        User.password_reset_token_hash == token_hash,
-        User.password_reset_expires_at > now,
-    ).update({
-        User.password_hash: password_holder.password_hash,
-        User.password_reset_token_hash: None,
-        User.password_reset_expires_at: None,
-    }, synchronize_session=False)
-    if result != 1:
-        db.session.rollback()
-        return jsonify({'message': INVALID_RESET_MESSAGE}), 400
-
-    db.session.commit()
-    return jsonify({'message': 'Password reset successful. Please log in with your new password.'}), 200
 
 
 @auth_bp.route('/profile', methods=['GET'])

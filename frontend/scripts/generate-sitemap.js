@@ -110,7 +110,6 @@ export async function fetchApprovedProperties(apiBase, {
   maxRetries = DEFAULT_MAX_RETRIES,
   retryDelayMs = DEFAULT_RETRY_DELAY_MS,
   logger = console,
-  throwOnFailure = false,
 } = {}) {
   const safeBase = withApiPath(apiBase);
   if (!safeBase || typeof fetchImpl !== 'function') return [];
@@ -151,7 +150,6 @@ export async function fetchApprovedProperties(apiBase, {
     for (const property of approved) unique.set(normalizePropertyId(property.id), property);
     return [...unique.values()];
   } catch (error) {
-    if (throwOnFailure) throw error;
     // A failed or sleeping backend produces a valid static-only sitemap. Never
     // fabricate property IDs or infer listings when the public API is missing.
     logger.warn(`EstateAura sitemap: property API unavailable (${error.reason || 'request failed'}); using static URLs only.`);
