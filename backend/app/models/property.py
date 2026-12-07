@@ -89,10 +89,12 @@ class Property(db.Model):
     property_age = db.Column(db.String(30), nullable=True)
     is_sample = db.Column(db.Boolean, nullable=False, default=False)
     rejection_reason = db.Column(db.String(300), nullable=True)
+    approved_by = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    approved_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
-    owner = db.relationship('User', back_populates='properties')
+    owner = db.relationship('User', back_populates='properties', foreign_keys=[user_id])
     images = db.relationship(
         'PropertyImage',
         back_populates='property',
@@ -153,6 +155,7 @@ class Property(db.Model):
                 'owner_phone': self.owner_phone,
                 'owner_email': self.owner_email,
                 'rejection_reason': self.rejection_reason,
+                'approved_at': self.approved_at.isoformat() if self.approved_at else None,
                 'images': imgs,
                 'amenities': [a.name for a in self.amenities],
             })

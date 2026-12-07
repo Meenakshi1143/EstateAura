@@ -68,7 +68,7 @@ const WHY = [
   {
     icon: ShieldCheck,
     title: 'Moderated marketplace',
-    desc: 'Listings go live instantly and our admin team reviews them, removing anything that breaks the rules.',
+    desc: 'Our admin team reviews every new listing before it goes public, and you get a notification the moment yours is approved.',
   },
 ];
 
@@ -401,7 +401,7 @@ export default function HomePage() {
           <div className="ea-cta d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4">
             <div>
               <h2 className="h3 fw-bold mb-2 ea-heading-inherit">Have a property to sell or rent out?</h2>
-              <p className="mb-0">List it free in a few minutes. It goes live straight away for buyers and renters.</p>
+              <p className="mb-0">List it free in a few minutes. Once our team approves it, every buyer and renter on EstateAura can find it.</p>
             </div>
             <div className="d-flex flex-wrap gap-2">
               <Link to="/post-property" className="btn btn-gold px-4">Add Property</Link>

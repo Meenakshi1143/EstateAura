@@ -48,9 +48,13 @@ CREATE TABLE IF NOT EXISTS properties (
   owner_name VARCHAR(120) NOT NULL,
   owner_phone VARCHAR(25) NOT NULL,
   owner_email VARCHAR(150) NOT NULL,
-  status ENUM('PENDING', 'APPROVED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+  status ENUM('PENDING', 'APPROVED', 'REJECTED', 'SOLD', 'RENTED') NOT NULL DEFAULT 'PENDING',
   is_featured TINYINT(1) NOT NULL DEFAULT 0,
+  property_age VARCHAR(30) NULL,
+  is_sample TINYINT(1) NOT NULL DEFAULT 0,
   rejection_reason VARCHAR(300) NULL,
+  approved_by INT NULL,
+  approved_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_properties_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -143,3 +147,37 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_contact_messages_created_at (created_at)
 ) ENGINE=InnoDB;
+
+-- 9. notifications
+CREATE TABLE IF NOT EXISTS notifications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  property_id INT NULL,
+  kind VARCHAR(30) NOT NULL DEFAULT 'GENERAL',
+  title VARCHAR(150) NOT NULL,
+  message VARCHAR(500) NOT NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_notifications_property FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE SET NULL,
+  INDEX idx_notifications_user_id (user_id),
+  INDEX idx_notifications_property_id (property_id),
+  INDEX idx_notifications_is_read (is_read),
+  INDEX idx_notifications_created_at (created_at)
+) ENGINE=InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- Upgrading an EXISTING database: you don't need to run anything by hand.
+-- On start-up the API (app/services/schema_guard.py) adds property_age,
+-- is_sample, approved_by and approved_at, extends the status ENUM with SOLD and
+-- RENTED, and creates the notifications table if they are missing. It never
+-- drops or resets data. The equivalent manual statements are:
+--
+--   ALTER TABLE properties ADD COLUMN property_age VARCHAR(30) NULL;
+--   ALTER TABLE properties ADD COLUMN is_sample TINYINT(1) NOT NULL DEFAULT 0;
+--   ALTER TABLE properties ADD COLUMN approved_by INT NULL;
+--   ALTER TABLE properties ADD COLUMN approved_at DATETIME NULL;
+--   ALTER TABLE properties MODIFY COLUMN status
+--     ENUM('PENDING','APPROVED','REJECTED','SOLD','RENTED') NOT NULL DEFAULT 'PENDING';
+--   (plus the CREATE TABLE notifications above)
+-- ----------------------------------------------------------------------------

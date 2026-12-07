@@ -85,7 +85,7 @@ export const POPULAR_CITIES = [
 ];
 
 const STATUS_LABELS = {
-  APPROVED: 'Live',
+  APPROVED: 'Approved',
   PENDING: 'Pending',
   REJECTED: 'Rejected',
   SOLD: 'Sold',

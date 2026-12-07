@@ -70,39 +70,52 @@ def _create_sample_property(client, token, title='Skyline Villa', city='Hyderaba
     )
 
 
-def test_property_creation_multiple_images_is_live_immediately(client):
+def test_new_listing_waits_for_admin_then_every_user_sees_it(client):
+    from tests.conftest import login_and_get_token
+
     owner_token, _ = register_and_get_token(client, 'owner@test.com', role='USER')
+    user_b, _ = register_and_get_token(client, 'userb@test.com', role='USER')
+    user_c, _ = register_and_get_token(client, 'userc@test.com', role='USER')
+    admin = login_and_get_token(client, 'admin@estateaura.test', 'Admin@123')
 
     resp = _create_sample_property(client, owner_token, title='Sea Breeze Villa', with_images=True)
     assert resp.status_code == 201
-    prop = resp.get_json()['property']
-    assert prop['status'] == 'APPROVED'
+    body = resp.get_json()
+    assert body['message'] == 'Your property has been submitted successfully and is waiting for admin approval.'
+    prop = body['property']
+    assert prop['status'] == 'PENDING'
     assert len(prop['images']) == 2
     assert 'Swimming Pool' in prop['amenities']
     prop_id = prop['id']
 
-    # New listings appear in public listings straight away
-    pub_resp = client.get('/api/properties')
-    assert pub_resp.status_code == 200
-    assert pub_resp.get_json()['pagination']['total'] == 1
+    # Pending: hidden from search and from other users, visible to the owner
+    assert client.get('/api/properties').get_json()['pagination']['total'] == 0
+    assert client.get(f'/api/properties/{prop_id}').status_code == 404
+    assert client.get(f'/api/properties/{prop_id}', headers={'Authorization': f'Bearer {user_b}'}).status_code == 404
+    assert client.get(f'/api/properties/{prop_id}', headers={'Authorization': f'Bearer {owner_token}'}).status_code == 200
+    mine = client.get('/api/properties/my', headers={'Authorization': f'Bearer {owner_token}'}).get_json()['properties']
+    assert [p['status'] for p in mine] == ['PENDING']
 
-    # Anonymous visitors and other accounts can open the detail page
-    det_anon = client.get(f'/api/properties/{prop_id}')
-    assert det_anon.status_code == 200
-    other_token, _ = register_and_get_token(client, 'other@test.com', role='USER')
-    det_other = client.get(
-        f'/api/properties/{prop_id}',
-        headers={'Authorization': f'Bearer {other_token}'},
-    )
-    assert det_other.status_code == 200
+    # Owner cannot approve their own listing, by either route
+    assert client.put(f'/api/admin/properties/{prop_id}/approve', headers={'Authorization': f'Bearer {owner_token}'}).status_code == 403
+    assert client.put(f'/api/properties/{prop_id}/status', json={'status': 'APPROVED'},
+                      headers={'Authorization': f'Bearer {owner_token}'}).status_code == 400
 
-    # Non-admin cannot reject
-    forbid = client.put(
-        f'/api/admin/properties/{prop_id}/reject',
-        headers={'Authorization': f'Bearer {owner_token}'},
-        json={'reason': 'Not allowed'},
-    )
-    assert forbid.status_code == 403
+    pending = client.get('/api/admin/properties/pending', headers={'Authorization': f'Bearer {admin}'}).get_json()['properties']
+    assert [p['id'] for p in pending] == [prop_id]
+
+    approved = client.put(f'/api/admin/properties/{prop_id}/approve', headers={'Authorization': f'Bearer {admin}'})
+    assert approved.status_code == 200
+    assert approved.get_json()['property']['approved_at']
+
+    # Now everyone finds it
+    for token in (user_b, user_c, None):
+        headers = {'Authorization': f'Bearer {token}'} if token else {}
+        listed = client.get('/api/properties?search=Sea Breeze', headers=headers).get_json()['properties']
+        assert [p['id'] for p in listed] == [prop_id]
+
+    # User B cannot edit or delete User A's listing
+    assert client.delete(f'/api/properties/{prop_id}', headers={'Authorization': f'Bearer {user_b}'}).status_code == 403
 
 
 def test_image_upload_accepts_jpeg_png_webp_and_rejects_invalid_or_oversized(client, app):

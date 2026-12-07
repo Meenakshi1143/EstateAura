@@ -19,6 +19,7 @@ import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import UserDashboardPage from './pages/UserDashboardPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
+import NotificationsPage from './pages/NotificationsPage';
 import AdminEnquiriesPage from './pages/AdminEnquiriesPage';
 import AdminContactMessagesPage from './pages/AdminContactMessagesPage';
 
@@ -71,6 +72,16 @@ export function AppRoutes({ initialData = null } = {}) {
             <NoIndexPage title="Profile | EstateAura">
               <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
                 <ProfilePage />
+              </ProtectedRoute>
+            </NoIndexPage>
+          }
+        />
+        <Route
+          path="/notifications"
+          element={
+            <NoIndexPage title="Notifications | EstateAura">
+              <ProtectedRoute allowedRoles={['USER', 'AGENT', 'ADMIN']}>
+                <NotificationsPage />
               </ProtectedRoute>
             </NoIndexPage>
           }

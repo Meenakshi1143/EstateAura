@@ -236,6 +236,17 @@ export default function PropertyDetailsPage({ initialData = null }) {
           </div>
         </div>
 
+        {property.status === 'PENDING' && (
+          <div className="ea-surface p-3 mb-3 small" style={{ background: 'var(--ea-warning-bg)' }}>
+            <strong>Waiting for admin approval.</strong> Only you{user?.role === 'ADMIN' ? ' (as admin) and the owner' : ''} can see this page until it is approved.
+          </div>
+        )}
+        {property.status === 'REJECTED' && (
+          <div className="ea-surface p-3 mb-3 small" style={{ background: 'var(--ea-danger-bg)' }}>
+            <strong className="text-danger">This listing was rejected.</strong> Reason: {property.rejection_reason || 'Not given.'}{' '}
+            {isOwnListing && <Link to={`/properties/${property.id}/edit`} className="fw-semibold text-danger">Fix and resubmit</Link>}
+          </div>
+        )}
         {isClosed && (
           <div className="ea-surface p-3 mb-3 border-start border-4" style={{ borderColor: 'var(--ea-black)' }}>
             <strong className="text-navy">This property has been {statusLabel(property.status).toLowerCase()}.</strong>{' '}
@@ -432,7 +443,11 @@ export default function PropertyDetailsPage({ initialData = null }) {
                 </a>
               )}
 
-              {isOwnListing ? (
+              {property.status !== 'APPROVED' && !isOwnListing ? (
+                <div className="small text-muted-luxury border-top pt-3">
+                  Enquiries are open only while a listing is approved and available.
+                </div>
+              ) : isOwnListing ? (
                 <div className="small text-muted-luxury border-top pt-3">
                   This is your listing. Enquiries from buyers appear in your{' '}
                   <Link to="/dashboard/user" className="text-gold fw-semibold">dashboard</Link>.

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, LogOut, Menu, PlusCircle, User, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import NotificationBell from './NotificationBell';
 
 const LINKS = [
   { to: '/', label: 'Home' },
@@ -88,6 +89,7 @@ export default function Navbar() {
                   <LayoutDashboard size={15} />
                   Dashboard
                 </Link>
+                <NotificationBell onClick={closeMenu} />
                 <Link
                   to="/profile"
                   className="btn btn-sm ea-nav-profile d-inline-flex align-items-center gap-1"

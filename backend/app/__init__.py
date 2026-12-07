@@ -64,6 +64,7 @@ def create_app(config_class=Config):
     from app.routes.enquiry_routes import enquiry_bp
     from app.routes.admin_routes import admin_bp
     from app.routes.contact_routes import contact_bp
+    from app.routes.notification_routes import notification_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(property_bp)
@@ -71,17 +72,16 @@ def create_app(config_class=Config):
     app.register_blueprint(enquiry_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(contact_bp)
+    app.register_blueprint(notification_bp)
 
     from app.services.schema_guard import (
         ensure_marketplace_columns,
         ensure_password_reset_columns,
-        publish_legacy_pending_listings,
     )
 
     if not app.config.get('TESTING'):
         ensure_password_reset_columns(app, db)
         ensure_marketplace_columns(app, db)
-        publish_legacy_pending_listings(app, db)
 
     @app.route('/api/health', methods=['GET'])
     def health():

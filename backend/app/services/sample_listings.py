@@ -7,7 +7,7 @@ their description. An admin can add or remove them in one click.
 
 import secrets
 
-from app.models import db
+from app.models import db, utcnow
 from app.models.property import Amenity, Property, PropertyImage
 from app.models.user import User
 
@@ -111,6 +111,7 @@ def add_sample_listings() -> int:
             owner_phone=owner.phone,
             owner_email=owner.email,
             status='APPROVED',
+            approved_at=utcnow(),
             is_featured=(idx % 4 == 1),
             property_age=age,
             is_sample=True,

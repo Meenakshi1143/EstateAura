@@ -11,6 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import ConfirmDialog from '../components/ConfirmDialog';
 import { useAuth, useToast } from '../hooks/useAuth';
 import { adminService } from '../services/marketplaceService';
 import { propertyService } from '../services/propertyService';
@@ -31,18 +32,22 @@ export default function AdminDashboardPage() {
   const [recentEnquiries, setRecentEnquiries] = useState([]);
   const [users, setUsers] = useState([]);
   const [properties, setProperties] = useState([]);
-  const [activeTab, setActiveTab] = useState('properties');
+  const [activeTab, setActiveTab] = useState('pending');
+  const [pending, setPending] = useState([]);
+  const [dialog, setDialog] = useState(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
 
   const loadAdminData = useCallback(async () => {
     setLoading(true);
     try {
-      const [dashRes, usersRes, propsRes] = await Promise.all([
+      const [dashRes, usersRes, propsRes, pendingRes] = await Promise.all([
         adminService.getDashboard(),
         adminService.getUsers(),
         adminService.getProperties({ status: statusFilter }),
+        adminService.getPendingProperties(),
       ]);
+      setPending(pendingRes.properties || []);
       setStats(dashRes.stats || {});
       setRecentEnquiries(dashRes.recent_enquiries || []);
       setUsers(usersRes.users || []);
@@ -58,52 +63,80 @@ export default function AdminDashboardPage() {
     loadAdminData();
   }, [loadAdminData]);
 
-  const handleApprove = async (id) => {
+  const runAction = async (action, reason) => {
+    const { kind, item } = action;
+    setDialog(null);
     try {
-      await adminService.approveProperty(id);
-      showToast('Property approved and published publicly.');
-      loadAdminData();
-    } catch {
-      showToast('Approval failed.', 'error');
-    }
-  };
-
-  const handleReject = async (id) => {
-    try {
-      await adminService.rejectProperty(id);
-      showToast('Property marked as REJECTED.', 'warning');
-      loadAdminData();
-    } catch {
-      showToast('Rejection failed.', 'error');
-    }
-  };
-
-  const handleDeleteProperty = async (id) => {
-    if (!window.confirm('Delete this property permanently?')) return;
-    try {
-      await propertyService.remove(id);
-      showToast('Property deleted.');
-      loadAdminData();
-    } catch {
-      showToast('Could not delete property.', 'error');
-    }
-  };
-
-  const handleDeleteUser = async (id) => {
-    if (!window.confirm('Delete this user account and all their listings?')) return;
-    try {
-      await adminService.deleteUser(id);
-      showToast('User removed.');
+      if (kind === 'approve') {
+        await adminService.approveProperty(item.id);
+        showToast('Property approved. It is now visible to everyone and the owner was notified.');
+      } else if (kind === 'reject') {
+        await adminService.rejectProperty(item.id, reason);
+        showToast('Property rejected. The owner was notified with your reason.', 'warning');
+      } else if (kind === 'delete-property') {
+        await propertyService.remove(item.id);
+        showToast('Property deleted.');
+      } else if (kind === 'delete-user') {
+        await adminService.deleteUser(item.id);
+        showToast('User removed.');
+      } else if (kind === 'remove-samples') {
+        const res = await adminService.removeSampleListings();
+        showToast(res.message);
+      }
       loadAdminData();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Could not remove user.', 'error');
+      showToast(err.response?.data?.message || 'That action failed. Please try again.', 'error');
     }
   };
 
+  const DIALOGS = {
+    approve: (item) => ({
+      title: 'Approve this listing?',
+      message: `"${item.title}" will become visible to every user, and the owner will be notified.`,
+      confirmLabel: 'Approve',
+    }),
+    reject: (item) => ({
+      title: 'Reject this listing?',
+      message: `"${item.title}" stays hidden. The owner sees your reason and can fix and resubmit it.`,
+      confirmLabel: 'Reject',
+      tone: 'danger',
+      withReason: true,
+      reasonLabel: 'Reason shown to the owner',
+      reasonPlaceholder: 'e.g. Photos are blurry, or the price looks wrong.',
+    }),
+    'delete-property': (item) => ({
+      title: 'Delete this listing permanently?',
+      message: `"${item.title}" and its photos will be deleted. This cannot be undone.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    }),
+    'delete-user': (item) => ({
+      title: 'Delete this user?',
+      message: `${item.full_name} (${item.email}) and all of their listings will be deleted. This cannot be undone.`,
+      confirmLabel: 'Delete user',
+      tone: 'danger',
+    }),
+    'remove-samples': () => ({
+      title: 'Remove all sample listings?',
+      message: 'Only listings marked "Sample listing" are deleted. Real listings are not affected.',
+      confirmLabel: 'Remove samples',
+      tone: 'danger',
+    }),
+  };
+
+  const ask = (kind, item = {}) => setDialog({ kind, item });
+  const handleApprove = (prop) => ask('approve', prop);
+  const handleReject = (prop) => ask('reject', prop);
+  const handleDeleteProperty = (prop) => ask('delete-property', prop);
+  const handleDeleteUser = (u) => ask('delete-user', u);
+
   const handleSamples = async (action) => {
-    if (action === 'remove' && !window.confirm('Remove all sample listings? Real listings are not affected.')) return;
+    if (action === 'remove') {
+      ask('remove-samples');
+      return;
+    }
     try {
-      const res = action === 'add' ? await adminService.loadSampleListings() : await adminService.removeSampleListings();
+      const res = await adminService.loadSampleListings();
       showToast(res.message);
       loadAdminData();
     } catch (err) {
@@ -131,9 +164,6 @@ export default function AdminDashboardPage() {
         <div className="d-flex flex-wrap gap-2 mb-4">
           <Link className="btn btn-outline-dark-luxury btn-sm" to="/dashboard/admin/enquiries">Manage all enquiries</Link>
           <Link className="btn btn-outline-dark-luxury btn-sm" to="/dashboard/admin/contact-messages">Contact messages</Link>
-          <button type="button" className="btn btn-outline-dark-luxury btn-sm" onClick={() => setStatusFilter('PENDING')}>
-            Pending review ({stats.pending_properties ?? 0})
-          </button>
         </div>
 
         <div className="ea-surface p-3 mb-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
@@ -174,6 +204,13 @@ export default function AdminDashboardPage() {
         <div className="d-flex flex-wrap gap-2 mb-4">
           <button
             type="button"
+            className={`btn btn-sm ${activeTab === 'pending' ? 'btn-obsidian' : 'btn-outline-dark-luxury'}`}
+            onClick={() => setActiveTab('pending')}
+          >
+            Pending Review ({pending.length})
+          </button>
+          <button
+            type="button"
             className={`btn btn-sm ${activeTab === 'properties' ? 'btn-obsidian' : 'btn-outline-dark-luxury'}`}
             onClick={() => setActiveTab('properties')}
           >
@@ -208,6 +245,71 @@ export default function AdminDashboardPage() {
           </div>
         ) : (
           <>
+            {activeTab === 'pending' && (
+              pending.length === 0 ? (
+                <div className="ea-surface p-5 text-center text-muted-luxury">
+                  Nothing is waiting for review. New listings from users appear here.
+                </div>
+              ) : (
+                <div className="d-flex flex-column gap-3">
+                  {pending.map((prop) => (
+                    <div className="ea-surface p-3" key={prop.id}>
+                      <div className="row g-3">
+                        <div className="col-md-4">
+                          <div className="d-flex gap-2 overflow-auto">
+                            {(prop.images?.length ? prop.images : [{ image_url: prop.primary_image }]).slice(0, 4).map((img, i) => (
+                              <img
+                                key={img.id || i}
+                                src={resolveImageUrl(img.image_url || img.file_path)}
+                                alt={`${prop.title} photo ${i + 1}`}
+                                className="rounded flex-shrink-0"
+                                style={{ width: i === 0 ? '100%' : 72, height: i === 0 ? 150 : 54, objectFit: 'cover', display: i === 0 ? 'block' : 'inline-block' }}
+                                onError={(e) => { e.currentTarget.src = '/placeholder-property.svg'; }}
+                              />
+                            ))}
+                          </div>
+                          <small className="text-muted-luxury">{prop.images?.length || 0} photo(s)</small>
+                        </div>
+                        <div className="col-md-5">
+                          <div className="d-flex flex-wrap gap-2 mb-1">
+                            <span className="ea-status-pill ea-status-pending">Pending</span>
+                            <span className="ea-badge-type border">{prop.property_type}</span>
+                            <span className="ea-badge-type border">{prop.listing_type === 'Rent' ? 'For Rent' : 'For Sale'}</span>
+                          </div>
+                          <h3 className="h6 fw-bold mb-1 ea-heading-inherit">{prop.title}</h3>
+                          <div className="fw-bold text-navy">{formatINR(prop.price, prop.listing_type)}</div>
+                          <div className="small text-muted-luxury mb-2">{prop.address}, {prop.locality}, {prop.city}</div>
+                          <div className="ea-spec-row mb-2">
+                            {prop.bedrooms > 0 && <span className="ea-spec">{prop.bedrooms} BHK</span>}
+                            {prop.bathrooms > 0 && <span className="ea-spec">{prop.bathrooms} Bath</span>}
+                            <span className="ea-spec">{prop.area_sqft} sq.ft</span>
+                            {prop.furnishing && <span className="ea-spec">{prop.furnishing}</span>}
+                            {prop.property_age && <span className="ea-spec">{prop.property_age}</span>}
+                          </div>
+                          <p className="small mb-0" style={{ maxHeight: 84, overflow: 'auto' }}>{prop.description}</p>
+                        </div>
+                        <div className="col-md-3 d-flex flex-column gap-2">
+                          <div className="small">
+                            <div className="fw-semibold">{prop.owner_name}</div>
+                            <div className="text-muted-luxury">{prop.owner_phone}</div>
+                            <div className="text-muted-luxury text-break">{prop.owner_email}</div>
+                            <div className="text-muted-luxury">Submitted {formatDate(prop.created_at)}</div>
+                          </div>
+                          <button type="button" className="btn btn-gold btn-sm" onClick={() => handleApprove(prop)}>
+                            <Check size={14} className="me-1" /> Approve
+                          </button>
+                          <button type="button" className="btn btn-outline-danger btn-sm rounded-pill" onClick={() => handleReject(prop)}>
+                            <X size={14} className="me-1" /> Reject
+                          </button>
+                          <Link to={`/properties/${prop.id}`} className="btn btn-outline-dark-luxury btn-sm">Open full page</Link>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            )}
+
             {activeTab === 'properties' && (
               <div className="ea-surface p-4">
                 <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -270,6 +372,9 @@ export default function AdminDashboardPage() {
                           <td>
                             <span className={statusClass(prop.status)}>{statusLabel(prop.status)}</span>
                             {prop.is_sample && <span className="ea-badge-sample ms-1">Sample</span>}
+                            {prop.status === 'REJECTED' && prop.rejection_reason && (
+                              <div className="small text-danger mt-1" style={{ maxWidth: 220 }}>{prop.rejection_reason}</div>
+                            )}
                           </td>
                           <td className="text-end">
                             <div className="d-inline-flex gap-1">
@@ -278,7 +383,7 @@ export default function AdminDashboardPage() {
                                   type="button"
                                   className="btn btn-sm btn-success"
                                   title="Approve Property"
-                                  onClick={() => handleApprove(prop.id)}
+                                  onClick={() => handleApprove(prop)}
                                 >
                                   <Check size={14} />
                                 </button>
@@ -288,7 +393,7 @@ export default function AdminDashboardPage() {
                                   type="button"
                                   className="btn btn-sm btn-warning"
                                   title="Reject Property"
-                                  onClick={() => handleReject(prop.id)}
+                                  onClick={() => handleReject(prop)}
                                 >
                                   <X size={14} />
                                 </button>
@@ -304,7 +409,7 @@ export default function AdminDashboardPage() {
                                 type="button"
                                 className="btn btn-sm btn-outline-danger"
                                 title="Delete Property"
-                                onClick={() => handleDeleteProperty(prop.id)}
+                                onClick={() => handleDeleteProperty(prop)}
                               >
                                 <Trash2 size={14} />
                               </button>
@@ -349,7 +454,7 @@ export default function AdminDashboardPage() {
                             <button
                               type="button"
                               className="btn btn-sm btn-outline-danger"
-                              onClick={() => handleDeleteUser(u.id)}
+                              onClick={() => handleDeleteUser(u)}
                             >
                               <Trash2 size={14} />
                             </button>
@@ -388,6 +493,12 @@ export default function AdminDashboardPage() {
           </>
         )}
       </div>
+      <ConfirmDialog
+        open={Boolean(dialog)}
+        {...(dialog ? DIALOGS[dialog.kind](dialog.item) : {})}
+        onCancel={() => setDialog(null)}
+        onConfirm={(reason) => runAction(dialog, reason)}
+      />
     </div>
   );
 }

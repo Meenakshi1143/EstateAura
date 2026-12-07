@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Bell,
   Building2,
   CheckCircle2,
   Edit3,
@@ -13,6 +14,7 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
+import ConfirmDialog from '../components/ConfirmDialog';
 import PropertyCard from '../components/PropertyCard';
 import { useAuth, useFavourites, useToast } from '../hooks/useAuth';
 import { enquiryService } from '../services/marketplaceService';
@@ -83,6 +85,7 @@ export default function UserDashboardPage() {
   const [myEnquiries, setMyEnquiries] = useState([]);
   const [receivedEnquiries, setReceivedEnquiries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [toDelete, setToDelete] = useState(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -109,6 +112,8 @@ export default function UserDashboardPage() {
   const counts = useMemo(() => ({
     properties: myProperties.length,
     live: myProperties.filter((p) => p.status === 'APPROVED').length,
+    pending: myProperties.filter((p) => p.status === 'PENDING').length,
+    rejected: myProperties.filter((p) => p.status === 'REJECTED').length,
     closed: myProperties.filter((p) => p.status === 'SOLD' || p.status === 'RENTED').length,
     favourites: favourites.length,
     received: receivedEnquiries.length,
@@ -117,7 +122,7 @@ export default function UserDashboardPage() {
   }), [myProperties, favourites, receivedEnquiries, myEnquiries]);
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this property? This cannot be undone.')) return;
+    setToDelete(null);
     try {
       await propertyService.remove(id);
       setMyProperties((prev) => prev.filter((p) => p.id !== id));
@@ -177,6 +182,7 @@ export default function UserDashboardPage() {
               </button>
             ))}
             <Link to="/post-property"><PlusCircle size={16} /> Add Property</Link>
+            <Link to="/notifications"><Bell size={16} /> Notifications</Link>
             <Link to="/profile"><User size={16} /> Profile</Link>
           </nav>
 
@@ -190,7 +196,9 @@ export default function UserDashboardPage() {
                     <div className="row g-3 mb-4">
                       {[
                         ['My listings', counts.properties, 'properties'],
-                        ['Live now', counts.live, 'properties'],
+                        ['Approved', counts.live, 'properties'],
+                        ['Waiting for approval', counts.pending, 'properties'],
+                        ['Rejected', counts.rejected, 'properties'],
                         ['Sold / rented', counts.closed, 'properties'],
                         ['Favourites', counts.favourites, 'favourites'],
                         ['New enquiries', counts.newReceived, 'received'],
@@ -247,8 +255,13 @@ export default function UserDashboardPage() {
                               <small className="text-muted-luxury">
                                 {formatINR(prop.price, prop.listing_type)} · {prop.locality}, {prop.city}
                               </small>
-                              {prop.status === 'REJECTED' && prop.rejection_reason && (
-                                <div className="small text-danger mt-1">Rejected: {prop.rejection_reason}</div>
+                              {prop.status === 'REJECTED' && (
+                                <div className="small text-danger mt-1">
+                                  Rejected: {prop.rejection_reason || 'No reason given.'}
+                                </div>
+                              )}
+                              {prop.status === 'PENDING' && (
+                                <div className="small text-muted-luxury mt-1">Waiting for admin approval. Only you can see it.</div>
                               )}
                             </div>
                             <div className="d-flex flex-wrap gap-2 justify-content-end">
@@ -257,6 +270,11 @@ export default function UserDashboardPage() {
                                   <CheckCircle2 size={14} /> Mark {statusLabel(closedStatus).toLowerCase()}
                                 </button>
                               )}
+                              {prop.status === 'REJECTED' && (
+                                <Link to={`/properties/${prop.id}/edit`} className="btn btn-sm btn-gold">
+                                  Fix and resubmit
+                                </Link>
+                              )}
                               {(prop.status === 'SOLD' || prop.status === 'RENTED') && (
                                 <button type="button" className="btn btn-sm btn-outline-gold" onClick={() => handleListingStatus(prop, 'APPROVED')}>
                                   Relist
@@ -264,7 +282,7 @@ export default function UserDashboardPage() {
                               )}
                               <Link to={`/properties/${prop.id}`} className="btn btn-sm btn-light rounded-pill" title="View"><Eye size={14} /></Link>
                               <Link to={`/properties/${prop.id}/edit`} className="btn btn-sm btn-light rounded-pill" title="Edit"><Edit3 size={14} /></Link>
-                              <button type="button" className="btn btn-sm btn-light rounded-pill text-danger" onClick={() => handleDelete(prop.id)} title="Delete"><Trash2 size={14} /></button>
+                              <button type="button" className="btn btn-sm btn-light rounded-pill text-danger" onClick={() => setToDelete(prop)} title="Delete"><Trash2 size={14} /></button>
                             </div>
                           </div>
                         );
@@ -322,6 +340,15 @@ export default function UserDashboardPage() {
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={Boolean(toDelete)}
+        title="Delete this listing?"
+        message={toDelete ? `"${toDelete.title}" and its photos will be deleted. This cannot be undone.` : ''}
+        confirmLabel="Delete"
+        tone="danger"
+        onCancel={() => setToDelete(null)}
+        onConfirm={() => handleDelete(toDelete.id)}
+      />
     </div>
   );
 }

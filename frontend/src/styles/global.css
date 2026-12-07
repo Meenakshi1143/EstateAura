@@ -1400,3 +1400,106 @@ a {
 .ea-strength-list li.done svg {
   color: var(--ea-success);
 }
+
+/* ===================== Notifications ===================== */
+.ea-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 34px;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--ea-grey-light);
+  color: var(--ea-black);
+  background: var(--ea-white);
+  font-size: 0.85rem;
+}
+
+.ea-bell:hover {
+  border-color: var(--ea-gold);
+  color: var(--ea-gold);
+}
+
+.ea-bell-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #E11D48;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--ea-white);
+}
+
+.ea-note {
+  display: flex;
+  gap: 0.9rem;
+  padding: 1rem 1.15rem;
+  border-bottom: 1px solid var(--ea-grey-light);
+}
+
+.ea-note:last-child {
+  border-bottom: 0;
+}
+
+.ea-note.is-unread {
+  background: rgba(var(--ea-gold-rgb), 0.05);
+  box-shadow: inset 3px 0 0 var(--ea-gold);
+}
+
+.ea-note-icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ea-cream-dark);
+  color: var(--ea-black);
+}
+
+.ea-note-approved {
+  background: var(--ea-success-bg);
+  color: var(--ea-success);
+}
+
+.ea-note-rejected {
+  background: var(--ea-danger-bg);
+  color: var(--ea-danger);
+}
+
+.ea-note-enquiry {
+  background: var(--ea-info-bg);
+  color: var(--ea-info);
+}
+
+/* Confirmation dialog */
+.ea-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(var(--ea-ink-rgb), 0.45);
+  z-index: 2100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.ea-dialog {
+  background: var(--ea-white);
+  border-radius: var(--ea-radius-md);
+  box-shadow: var(--ea-shadow-lg);
+  width: 100%;
+  max-width: 440px;
+  padding: 1.5rem;
+}

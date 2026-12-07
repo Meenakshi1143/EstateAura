@@ -55,7 +55,7 @@ describe('Listing Studio helpers', () => {
 describe('marketplace status helpers', () => {
   it('labels and styles listing and enquiry statuses', async () => {
     const { statusLabel, statusClass, PROPERTY_AGES } = await import('../utils/formatters');
-    expect(statusLabel('APPROVED')).toBe('Live');
+    expect(statusLabel('APPROVED')).toBe('Approved');
     expect(statusLabel('SOLD')).toBe('Sold');
     expect(statusLabel('IN_PROGRESS')).toBe('In progress');
     expect(statusClass('RENTED')).toBe('ea-status-pill ea-status-rented');

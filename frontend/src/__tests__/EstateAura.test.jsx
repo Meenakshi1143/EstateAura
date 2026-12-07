@@ -20,6 +20,12 @@ vi.mock('../services/marketplaceService', async (importOriginal) => {
     adminService: { ...actual.adminService, getDashboard: vi.fn(), getUsers: vi.fn(), getProperties: vi.fn(),
       getEnquiries: vi.fn(), updateEnquiryStatus: vi.fn() },
     contactService: { ...actual.contactService, listAdmin: vi.fn() },
+    notificationService: {
+      list: vi.fn().mockResolvedValue({ notifications: [], unread_count: 0 }),
+      unreadCount: vi.fn().mockResolvedValue({ unread_count: 0 }),
+      markRead: vi.fn(),
+      markAllRead: vi.fn(),
+    },
   };
 });
 

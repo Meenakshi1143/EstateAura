@@ -30,6 +30,7 @@ class User(db.Model):
     properties = db.relationship(
         'Property',
         back_populates='owner',
+        foreign_keys='Property.user_id',
         cascade='all, delete-orphan',
         lazy='dynamic',
     )

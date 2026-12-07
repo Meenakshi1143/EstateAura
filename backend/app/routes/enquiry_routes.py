@@ -3,6 +3,7 @@ from flask_jwt_extended import jwt_required
 from marshmallow import ValidationError
 from app.models import db
 from app.models.interaction import Enquiry
+from app.models.notification import notify
 from app.models.property import Property
 from app.schemas.validation import EnquirySchema
 from app.utils.auth_helpers import get_current_user
@@ -26,7 +27,7 @@ def create_enquiry():
         return jsonify({'message': 'Validation error.', 'errors': err.messages}), 400
 
     prop = db.session.get(Property, data['property_id'])
-    if not prop or prop.status not in ('APPROVED', 'SOLD', 'RENTED'):
+    if not prop or prop.status != 'APPROVED':
         return jsonify({'message': 'Property not found.'}), 404
     if prop.user_id == user.id:
         return jsonify({'message': 'You cannot send an enquiry to your own listing.'}), 400
@@ -40,6 +41,13 @@ def create_enquiry():
         message=data['message'].strip(),
     )
     db.session.add(enquiry)
+    notify(
+        prop.user_id,
+        'New enquiry',
+        f'{enquiry.name} sent an enquiry about "{prop.title[:120]}".',
+        property_id=prop.id,
+        kind='ENQUIRY',
+    )
     db.session.commit()
     return jsonify({'message': 'Enquiry submitted successfully.', 'enquiry': enquiry.to_dict()}), 201
 

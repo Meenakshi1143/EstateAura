@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from marshmallow import ValidationError
 from sqlalchemy import or_
-from app.models import db
+from app.models import db, utcnow
 from app.models.property import Amenity, Property, PropertyImage
 from app.schemas.validation import PropertyInputSchema
 from app.services.storage_service import CloudinaryStorageError, StorageOperationError, get_storage_provider
@@ -15,6 +15,7 @@ property_bp = Blueprint('properties', __name__, url_prefix='/api/properties')
 # listing keeps its own page (with a badge) so shared links don't break.
 PUBLIC_DETAIL_STATUSES = {'APPROVED', 'SOLD', 'RENTED'}
 OWNER_SETTABLE_STATUSES = {'APPROVED', 'SOLD', 'RENTED'}
+CLOSED_STATUSES = {'SOLD', 'RENTED'}
 
 
 def _extract_property_payload():
@@ -134,6 +135,7 @@ def list_properties():
     }), 200
 
 
+@property_bp.route('/my', methods=['GET'])
 @property_bp.route('/my-listings', methods=['GET'])
 @jwt_required()
 def my_listings():
@@ -190,7 +192,8 @@ def create_property():
     except ValidationError as err:
         return jsonify({'message': 'Validation error.', 'errors': err.messages}), 400
 
-    # New listings go live immediately; admins can still reject or delete them later.
+    # New listings wait for an admin. Listings an admin posts are approved at once.
+    is_admin = user.role == 'ADMIN'
     prop = Property(
         user_id=user.id,
         title=data['title'].strip(),
@@ -209,7 +212,9 @@ def create_property():
         owner_phone=data['owner_phone'].strip(),
         owner_email=data['owner_email'].strip(),
         property_age=data.get('property_age') or None,
-        status='APPROVED',
+        status='APPROVED' if is_admin else 'PENDING',
+        approved_by=user.id if is_admin else None,
+        approved_at=utcnow() if is_admin else None,
     )
     _sync_amenities(prop, amenities)
     db.session.add(prop)
@@ -266,7 +271,11 @@ def create_property():
 
     db.session.commit()
     return jsonify({
-        'message': 'Property published successfully. It is now live.',
+        'message': (
+            'Property published successfully. It is now live.'
+            if is_admin
+            else 'Your property has been submitted successfully and is waiting for admin approval.'
+        ),
         'property': prop.to_dict(include_details=True),
     }), 201
 
@@ -307,6 +316,12 @@ def update_property(property_id: int):
     prop.owner_phone = data['owner_phone'].strip()
     prop.owner_email = data['owner_email'].strip()
     prop.property_age = data.get('property_age') or None
+    resubmitted = False
+    if prop.status == 'REJECTED' and user.role != 'ADMIN':
+        # Fixing a rejected listing sends it back to the admin queue.
+        prop.status = 'PENDING'
+        prop.rejection_reason = None
+        resubmitted = True
 
     _sync_amenities(prop, amenities)
 
@@ -358,7 +373,11 @@ def update_property(property_id: int):
 
     db.session.commit()
     return jsonify({
-        'message': 'Property updated successfully.',
+        'message': (
+            'Your changes were saved and the listing is waiting for admin approval again.'
+            if resubmitted
+            else 'Property updated successfully.'
+        ),
         'property': prop.to_dict(include_details=True),
     }), 200
 
@@ -376,12 +395,14 @@ def update_listing_status(property_id: int):
         return jsonify({'message': 'Property not found.'}), 404
     if prop.user_id != user.id and user.role != 'ADMIN':
         return jsonify({'message': 'You are not authorized to change this property.'}), 403
-    if prop.status == 'REJECTED' and user.role != 'ADMIN':
-        return jsonify({'message': 'This listing was rejected by an admin and cannot be changed.'}), 400
+    if prop.status not in ({'APPROVED'} | CLOSED_STATUSES) and user.role != 'ADMIN':
+        return jsonify({'message': 'Only approved listings can be marked sold or rented.'}), 400
 
     status = str((request.get_json(silent=True) or {}).get('status', '')).strip().upper()
     if status not in OWNER_SETTABLE_STATUSES:
         return jsonify({'message': 'Status must be one of APPROVED, SOLD or RENTED.'}), 400
+    if status == 'APPROVED' and prop.status not in CLOSED_STATUSES:
+        return jsonify({'message': 'Only a sold or rented listing can be relisted.'}), 400
     if status == 'SOLD' and prop.listing_type != 'Buy':
         return jsonify({'message': 'Only sale listings can be marked as sold.'}), 400
     if status == 'RENTED' and prop.listing_type != 'Rent':

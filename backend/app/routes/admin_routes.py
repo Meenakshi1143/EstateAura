@@ -1,7 +1,8 @@
 from datetime import date, datetime, time
 from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
-from app.models import db
+from app.models import db, utcnow
+from app.models.notification import notify
 from app.models.interaction import ContactMessage, Enquiry
 from app.models.property import Property
 from app.models.user import User
@@ -161,6 +162,15 @@ def approve_property(property_id: int):
 
     prop.status = 'APPROVED'
     prop.rejection_reason = None
+    prop.approved_by = get_current_user().id
+    prop.approved_at = utcnow()
+    notify(
+        prop.user_id,
+        'Property approved',
+        'Your property has been approved! Your listing is now visible to all users on EstateAura.',
+        property_id=prop.id,
+        kind='APPROVED',
+    )
     db.session.commit()
     return jsonify({
         'message': 'Property approved successfully.',
@@ -176,8 +186,18 @@ def reject_property(property_id: int):
         return jsonify({'message': 'Property not found.'}), 404
 
     payload = request.get_json(silent=True) or {}
+    reason = str(payload.get('reason') or '').strip()[:300] or 'Does not meet listing guidelines.'
     prop.status = 'REJECTED'
-    prop.rejection_reason = (payload.get('reason') or 'Does not meet listing guidelines.').strip()
+    prop.rejection_reason = reason
+    prop.approved_by = None
+    prop.approved_at = None
+    notify(
+        prop.user_id,
+        'Property rejected',
+        'Your property submission was rejected. Please review the rejection reason and update your listing.',
+        property_id=prop.id,
+        kind='REJECTED',
+    )
     db.session.commit()
     return jsonify({
         'message': 'Property rejected.',
