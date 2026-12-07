@@ -217,8 +217,8 @@ export default function PropertyListingPage() {
                             className="page-link"
                             style={
                               p === pagination.page
-                                ? { backgroundColor: '#111111', borderColor: '#C8A45D', color: '#C8A45D' }
-                                : { color: '#111111' }
+                                ? { backgroundColor: 'var(--ea-ink)', borderColor: 'var(--ea-gold)', color: 'var(--ea-gold)' }
+                                : { color: 'var(--ea-ink)' }
                             }
                             onClick={() => handlePageChange(p)}
                           >

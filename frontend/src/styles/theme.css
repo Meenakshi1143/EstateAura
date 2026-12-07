@@ -1,34 +1,42 @@
-
 :root {
-  /* EstateAura — Ivory, Champagne & Warm Beige */
-  --ea-black: #5F574D;
-  --ea-black-soft: #817568;
+  /* EstateAura — Royal Navy & Gold */
+  /* Change the colours below to re-theme the whole site. Keep each *-rgb value in sync with its hex colour. */
+  --ea-ink: #0B1A33;            /* navbar, hero overlay, dark sections */
+  --ea-ink-rgb: 11, 26, 51;
+  --ea-black: #1C2B4A;          /* headings, body text, primary buttons, footer */
+  --ea-black-rgb: 28, 43, 74;
+  --ea-black-soft: #34466B;
 
-  --ea-gold: #C5A46D;
-  --ea-gold-dark: #A98750;
-  --ea-gold-light: #E8D8B9;
+  --ea-gold: #C9A45C;           /* accent colour */
+  --ea-gold-rgb: 201, 164, 92;
+  --ea-gold-dark: #A8843F;
+  --ea-gold-light: #EADBB8;
 
-  --ea-cream: #FAF8F3;
-  --ea-cream-dark: #E8DDCC;
+  --ea-cream: #F5F7FB;          /* page background */
+  --ea-cream-rgb: 245, 247, 251;
+  --ea-cream-dark: #E1E7F0;
   --ea-white: #FFFFFF;
 
-  --ea-grey: #81796F;
-  --ea-grey-light: #EAE5DC;
-  --ea-grey-dark: #514A42;
+  --ea-grey: #6B7488;
+  --ea-grey-light: #E6EAF1;
+  --ea-grey-dark: #29344A;
 
   /* Semantic Tokens */
   --ea-success: #347653;
+  --ea-success-bg: #e6f4ec;
   --ea-warning: #A97832;
+  --ea-warning-bg: #fef5e7;
   --ea-danger: #B84A4A;
+  --ea-danger-bg: #fbeaea;
 
   /* Typography */
   --ea-font-display: 'Cormorant Garamond', Georgia, serif;
   --ea-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* Shadows & Radii */
-  --ea-shadow-sm: 0 4px 14px rgba(95, 87, 77, 0.06);
-  --ea-shadow-md: 0 12px 32px rgba(95, 87, 77, 0.09);
-  --ea-shadow-lg: 0 24px 48px rgba(95, 87, 77, 0.14);
+  --ea-shadow-sm: 0 4px 14px rgba(var(--ea-black-rgb), 0.06);
+  --ea-shadow-md: 0 12px 32px rgba(var(--ea-black-rgb), 0.09);
+  --ea-shadow-lg: 0 24px 48px rgba(var(--ea-black-rgb), 0.14);
 
   --ea-radius-sm: 6px;
   --ea-radius-md: 12px;

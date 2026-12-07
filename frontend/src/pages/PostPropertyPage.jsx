@@ -42,7 +42,7 @@ export default function PostPropertyPage() {
         showToast('Property updated successfully.');
       } else {
         await propertyService.create(formData);
-        showToast('Property submitted! It is now PENDING admin approval.');
+        showToast('Property published! It is now live for everyone to see.');
       }
       navigate(getDashboardPath());
     } catch (err) {
@@ -73,14 +73,14 @@ export default function PostPropertyPage() {
     <div className="ea-section-cream py-5">
       <div className="container">
         <div className="mb-4">
-          <span className="ea-eyebrow">Seller &amp; Agent Studio</span>
+          <span className="ea-eyebrow">Post a Property</span>
           <h1 className="ea-section-title mb-1">
-            {isEdit ? 'Edit Property Listing' : 'Post a Luxury Property'}
+            {isEdit ? 'Edit Property Listing' : 'Listing Studio'}
           </h1>
           <p className="text-muted-luxury small mb-0">
             {isEdit
               ? 'Update details, pricing, amenities, or upload additional photographs.'
-              : 'All new submissions enter PENDING review and go live publicly upon Admin approval.'}
+              : 'Four quick steps with a live preview of your listing. It goes live as soon as you publish, and our admin team may remove listings that break our guidelines.'}
           </p>
         </div>
 
@@ -90,7 +90,7 @@ export default function PostPropertyPage() {
           onSubmit={handleSubmit}
           onDeleteExistingImage={isEdit ? handleDeleteExistingImage : undefined}
           submitting={submitting}
-          submitLabel={isEdit ? 'Save Changes' : 'Submit Property for Approval'}
+          submitLabel={isEdit ? 'Save Changes' : 'Publish Property'}
         />
       </div>
     </div>

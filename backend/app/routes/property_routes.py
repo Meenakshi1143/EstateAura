@@ -185,7 +185,7 @@ def create_property():
     except ValidationError as err:
         return jsonify({'message': 'Validation error.', 'errors': err.messages}), 400
 
-    # All new property submissions MUST start in PENDING status
+    # New listings go live immediately; admins can still reject or delete them later.
     prop = Property(
         user_id=user.id,
         title=data['title'].strip(),
@@ -203,7 +203,7 @@ def create_property():
         owner_name=data['owner_name'].strip(),
         owner_phone=data['owner_phone'].strip(),
         owner_email=data['owner_email'].strip(),
-        status='PENDING',
+        status='APPROVED',
     )
     _sync_amenities(prop, amenities)
     db.session.add(prop)

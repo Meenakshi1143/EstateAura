@@ -344,8 +344,8 @@ export default function HomePage() {
             {[
               {
                 icon: ShieldCheck,
-                title: '100% Admin-Moderated Listings',
-                desc: 'Every submitted property goes through strict quality and ownership moderation before going live.',
+                title: 'Admin-Monitored Listings',
+                desc: 'Our admin team monitors every listing for quality and ownership, and removes anything that falls short.',
               },
               {
                 icon: Award,
@@ -402,7 +402,7 @@ export default function HomePage() {
                 step: '03',
                 icon: KeyRound,
                 title: 'List or Close with Confidence',
-                desc: 'Submit your own property for admin approval or finalize site visits from your dashboard.',
+                desc: 'Publish your own property in minutes or finalize site visits from your dashboard.',
               },
             ].map((step) => (
               <div className="col-md-4" key={step.step}>

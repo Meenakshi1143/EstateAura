@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Heart, LayoutDashboard, LogOut, Menu, PlusCircle, User, X } from 'lucide-react';
 import { useAuth, useFavourites } from '../hooks/useAuth';
+import ThemeToggle from './ThemeToggle';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout, getDashboardPath } = useAuth();
@@ -33,7 +34,7 @@ export default function Navbar() {
         </Link>
 
         <button
-          className="navbar-toggler border-0 text-white"
+          className="navbar-toggler border-0 text-white ea-navbar-toggler"
           type="button"
           aria-label="Toggle navigation"
           onClick={() => setMobileOpen((prev) => !prev)}
@@ -81,6 +82,7 @@ export default function Navbar() {
           </ul>
 
           <div className="d-flex flex-wrap align-items-center gap-2">
+            <ThemeToggle />
             {isAuthenticated ? (
               <>
                 <Link
@@ -107,7 +109,7 @@ export default function Navbar() {
                 </Link>
                 <Link
                   to="/profile"
-                  className="btn btn-sm text-white border border-secondary d-inline-flex align-items-center gap-1"
+                  className="btn btn-sm text-white border border-secondary ea-nav-profile d-inline-flex align-items-center gap-1"
                   onClick={closeMenu}
                 >
                   <User size={15} className="text-gold" />
@@ -116,7 +118,7 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1"
+                  className="btn btn-sm btn-outline-light ea-nav-logout d-inline-flex align-items-center gap-1"
                   title="Logout"
                 >
                   <LogOut size={15} />

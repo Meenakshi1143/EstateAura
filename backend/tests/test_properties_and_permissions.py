@@ -70,45 +70,39 @@ def _create_sample_property(client, token, title='Skyline Villa', city='Hyderaba
     )
 
 
-def test_property_creation_multiple_images_pending_and_admin_approval(client):
+def test_property_creation_multiple_images_is_live_immediately(client):
     owner_token, _ = register_and_get_token(client, 'owner@test.com', role='USER')
-    admin_token = login_and_get_token(client, 'admin@estateaura.test', 'Admin@123')
 
     resp = _create_sample_property(client, owner_token, title='Sea Breeze Villa', with_images=True)
     assert resp.status_code == 201
     prop = resp.get_json()['property']
-    assert prop['status'] == 'PENDING'
+    assert prop['status'] == 'APPROVED'
     assert len(prop['images']) == 2
     assert 'Swimming Pool' in prop['amenities']
     prop_id = prop['id']
 
-    # Public listings must NOT show PENDING properties
+    # New listings appear in public listings straight away
     pub_resp = client.get('/api/properties')
     assert pub_resp.status_code == 200
-    assert pub_resp.get_json()['pagination']['total'] == 0
+    assert pub_resp.get_json()['pagination']['total'] == 1
 
-    # Public detail must hide PENDING property from anonymous viewers
+    # Anonymous visitors and other accounts can open the detail page
     det_anon = client.get(f'/api/properties/{prop_id}')
-    assert det_anon.status_code == 404
+    assert det_anon.status_code == 200
+    other_token, _ = register_and_get_token(client, 'other@test.com', role='USER')
+    det_other = client.get(
+        f'/api/properties/{prop_id}',
+        headers={'Authorization': f'Bearer {other_token}'},
+    )
+    assert det_other.status_code == 200
 
-    # Non-admin cannot approve
+    # Non-admin cannot reject
     forbid = client.put(
-        f'/api/admin/properties/{prop_id}/approve',
+        f'/api/admin/properties/{prop_id}/reject',
         headers={'Authorization': f'Bearer {owner_token}'},
+        json={'reason': 'Not allowed'},
     )
     assert forbid.status_code == 403
-
-    # Admin approves
-    app_resp = client.put(
-        f'/api/admin/properties/{prop_id}/approve',
-        headers={'Authorization': f'Bearer {admin_token}'},
-    )
-    assert app_resp.status_code == 200
-    assert app_resp.get_json()['property']['status'] == 'APPROVED'
-
-    # Now appears in public listings
-    pub_after = client.get('/api/properties')
-    assert pub_after.get_json()['pagination']['total'] == 1
 
 
 def test_image_upload_accepts_jpeg_png_webp_and_rejects_invalid_or_oversized(client, app):

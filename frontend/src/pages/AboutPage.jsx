@@ -26,8 +26,7 @@ export default function AboutPage() {
               we bring verified elegance to every transaction.
             </p>
             <p className="text-muted-luxury mb-4" style={{ lineHeight: 1.8 }}>
-              Every property listed on EstateAura undergoes administrative moderation before public
-              release, ensuring transparent pricing in Indian Rupees, authentic photography, and
+              Every property listed on EstateAura is monitored by our admin team, ensuring transparent pricing in Indian Rupees, authentic photography, and
               direct communication with owners or certified agents.
             </p>
             <div className="d-flex gap-3 flex-wrap">
@@ -49,7 +48,7 @@ export default function AboutPage() {
         <div className="row g-4">
           {[
             { icon: Building2, value: '6 Metro Hubs', label: 'Hyderabad, Vizag, Vijayawada, Bengaluru, Chennai, Mumbai' },
-            { icon: CheckCircle2, value: '100% Moderated', label: 'Admin approval workflow before public listing' },
+            { icon: CheckCircle2, value: 'Admin Monitored', label: 'Listings reviewed and moderated by our admin team' },
             { icon: Award, value: 'Role-Based Portal', label: 'Dedicated User, Agent & Admin dashboards' },
             { icon: Globe2, value: 'Transparent INR', label: 'Clear Indian Rupee pricing & verified specs' },
           ].map((stat) => (
