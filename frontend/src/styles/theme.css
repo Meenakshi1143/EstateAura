@@ -1,32 +1,38 @@
+
 :root {
-  /* Brand Palette */
-  --ea-black: #111111;
-  --ea-black-soft: #1c1c1c;
-  --ea-gold: #c8a45d;
-  --ea-gold-dark: #a8853e;
-  --ea-gold-light: #e5d2a7;
-  --ea-cream: #f8f5ef;
-  --ea-cream-dark: #efe9dc;
-  --ea-white: #ffffff;
-  --ea-grey: #777777;
-  --ea-grey-light: #e7e3da;
-  --ea-grey-dark: #444444;
+  /* EstateAura — Ivory, Champagne & Warm Beige */
+  --ea-black: #5F574D;
+  --ea-black-soft: #817568;
+
+  --ea-gold: #C5A46D;
+  --ea-gold-dark: #A98750;
+  --ea-gold-light: #E8D8B9;
+
+  --ea-cream: #FAF8F3;
+  --ea-cream-dark: #E8DDCC;
+  --ea-white: #FFFFFF;
+
+  --ea-grey: #81796F;
+  --ea-grey-light: #EAE5DC;
+  --ea-grey-dark: #514A42;
 
   /* Semantic Tokens */
-  --ea-success: #1f7a4c;
-  --ea-warning: #b7791f;
-  --ea-danger: #b83232;
+  --ea-success: #347653;
+  --ea-warning: #A97832;
+  --ea-danger: #B84A4A;
 
   /* Typography */
   --ea-font-display: 'Cormorant Garamond', Georgia, serif;
   --ea-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* Shadows & Radii */
-  --ea-shadow-sm: 0 4px 14px rgba(17, 17, 17, 0.06);
-  --ea-shadow-md: 0 12px 32px rgba(17, 17, 17, 0.09);
-  --ea-shadow-lg: 0 24px 48px rgba(17, 17, 17, 0.14);
+  --ea-shadow-sm: 0 4px 14px rgba(95, 87, 77, 0.06);
+  --ea-shadow-md: 0 12px 32px rgba(95, 87, 77, 0.09);
+  --ea-shadow-lg: 0 24px 48px rgba(95, 87, 77, 0.14);
+
   --ea-radius-sm: 6px;
   --ea-radius-md: 12px;
   --ea-radius-lg: 18px;
+
   --ea-transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }

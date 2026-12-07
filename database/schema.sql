@@ -20,9 +20,12 @@ CREATE TABLE IF NOT EXISTS users (
   city VARCHAR(100) NULL,
   company_name VARCHAR(150) NULL,
   bio TEXT NULL,
+  password_reset_token_hash VARCHAR(64) NULL,
+  password_reset_expires_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_password_reset_token_hash (password_reset_token_hash),
   INDEX idx_users_role (role)
 ) ENGINE=InnoDB;
 

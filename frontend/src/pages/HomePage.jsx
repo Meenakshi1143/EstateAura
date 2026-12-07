@@ -304,7 +304,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
+       
       {/* Latest Properties */}
       <section className="ea-section ea-section-white">
         <div className="container">

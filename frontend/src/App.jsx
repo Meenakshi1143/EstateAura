@@ -12,6 +12,8 @@ import PropertyDetailsPage from './pages/PropertyDetailsPage';
 import PostPropertyPage from './pages/PostPropertyPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import ProfilePage from './pages/ProfilePage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
@@ -41,6 +43,8 @@ export function AppRoutes({ initialData = null } = {}) {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/login" element={<NoIndexPage title="Log In | EstateAura"><LoginPage /></NoIndexPage>} />
         <Route path="/register" element={<NoIndexPage title="Create an Account | EstateAura"><RegisterPage /></NoIndexPage>} />
+        <Route path="/forgot-password" element={<NoIndexPage title="Forgot Password | EstateAura"><ForgotPasswordPage /></NoIndexPage>} />
+        <Route path="/reset-password" element={<NoIndexPage title="Reset Password | EstateAura"><ResetPasswordPage /></NoIndexPage>} />
 
         <Route
           path="/post-property"

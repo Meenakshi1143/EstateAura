@@ -57,6 +57,12 @@ export default function LoginPage() {
                 </div>
               )}
 
+              {location.state?.passwordResetSuccess && (
+                <div className="alert alert-success small" role="status">
+                  {location.state.passwordResetSuccess}
+                </div>
+              )}
+
               {error && (
                 <div className="alert alert-danger small" role="alert">
                   {error}
@@ -95,6 +101,11 @@ export default function LoginPage() {
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
                       required
                     />
+                  </div>
+                  <div className="text-end mt-2">
+                    <Link to="/forgot-password" className="small fw-semibold text-dark text-decoration-underline">
+                      Forgot Password?
+                    </Link>
                   </div>
                 </div>
 

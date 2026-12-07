@@ -1,5 +1,5 @@
 import re
-from marshmallow import Schema, ValidationError, fields, validate
+from marshmallow import Schema, ValidationError, fields, validates_schema, validate
 
 ALLOWED_PROPERTY_TYPES = ('Apartment', 'Villa', 'Independent House', 'Plot', 'Commercial')
 ALLOWED_LISTING_TYPES = ('Buy', 'Rent')
@@ -28,6 +28,21 @@ class RegisterSchema(Schema):
 class LoginSchema(Schema):
     email = fields.Email(required=True)
     password = fields.Str(required=True, validate=validate.Length(min=1))
+
+
+class ForgotPasswordSchema(Schema):
+    email = fields.Email(required=True)
+
+
+class ResetPasswordSchema(Schema):
+    token = fields.Str(required=True, validate=validate.Length(min=32, max=128))
+    password = fields.Str(required=True, validate=validate.Length(min=6, max=128))
+    confirm_password = fields.Str(required=True, validate=validate.Length(min=6, max=128))
+
+    @validates_schema
+    def validate_password_confirmation(self, data, **kwargs):
+        if data.get('password') != data.get('confirm_password'):
+            raise ValidationError({'confirm_password': ['Passwords do not match.']})
 
 
 class ProfileUpdateSchema(Schema):

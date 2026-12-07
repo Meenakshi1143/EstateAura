@@ -36,6 +36,8 @@ vi.mock('../services/authService', () => ({
   authService: {
     login: vi.fn(),
     register: vi.fn(),
+    forgotPassword: vi.fn(),
+    resetPassword: vi.fn(),
     getProfile: vi.fn(),
     updateProfile: vi.fn(),
   },
@@ -171,6 +173,85 @@ describe('EstateAura Frontend Marketplace', () => {
     expect(screen.getByRole('button', { name: /Buyer \/ Owner/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Real Estate Agent/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Admin/i })).not.toBeInTheDocument();
+  });
+
+  it('shows a Forgot Password link on Login', () => {
+    renderWithProviders(<AppRoutes />, { route: '/login' });
+    expect(screen.getByRole('link', { name: 'Forgot Password?' })).toHaveAttribute('href', '/forgot-password');
+  });
+
+  it('requires a valid email address on Forgot Password', () => {
+    renderWithProviders(<AppRoutes />, { route: '/forgot-password' });
+    const email = screen.getByLabelText('Email Address');
+    expect(email).toHaveAttribute('type', 'email');
+    expect(email).toBeRequired();
+  });
+
+  it('submits a valid email and displays the generic forgot-password response', async () => {
+    authService.forgotPassword.mockResolvedValue({
+      message: 'If an account exists for that email, password reset instructions will be sent.',
+    });
+    renderWithProviders(<AppRoutes />, { route: '/forgot-password' });
+    fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'member@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('If an account exists');
+    expect(authService.forgotPassword).toHaveBeenCalledWith('member@example.com');
+  });
+
+  it('shows the safe service-unavailable message on forgot-password errors', async () => {
+    authService.forgotPassword.mockRejectedValue({
+      response: { status: 503, data: { message: 'Password reset email is temporarily unavailable.' } },
+    });
+    renderWithProviders(<AppRoutes />, { route: '/forgot-password' });
+    fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'member@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('temporarily unavailable');
+  });
+
+  it('checks password confirmation and completes reset back to Login', async () => {
+    authService.resetPassword.mockResolvedValue({ message: 'Password reset successful.' });
+    renderWithProviders(<AppRoutes />, { route: '/reset-password#token=valid-opaque-reset-token-1234567890' });
+
+    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'NewPassword456' } });
+    fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: 'NewPassword456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }));
+
+    expect(await screen.findByRole('heading', { name: 'Sign In to EstateAura' })).toBeInTheDocument();
+    expect(authService.resetPassword).toHaveBeenCalledWith({
+      token: 'valid-opaque-reset-token-1234567890',
+      password: 'NewPassword456',
+      confirm_password: 'NewPassword456',
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Password reset successful');
+  });
+
+  it('does not submit a reset when the password confirmation differs', async () => {
+    renderWithProviders(<AppRoutes />, { route: '/reset-password#token=valid-opaque-reset-token-1234567890' });
+    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'NewPassword456' } });
+    fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: 'DifferentPassword789' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Passwords do not match.');
+    expect(authService.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('shows a backend invalid-link error on Reset Password', async () => {
+    authService.resetPassword.mockRejectedValue({
+      response: { status: 400, data: { message: 'This password reset link is invalid or has expired.' } },
+    });
+    renderWithProviders(<AppRoutes />, { route: '/reset-password#token=valid-opaque-reset-token-1234567890' });
+    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'NewPassword456' } });
+    fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: 'NewPassword456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('invalid or has expired');
+  });
+
+  it('shows an invalid-link state when Reset Password has no token', () => {
+    renderWithProviders(<AppRoutes />, { route: '/reset-password' });
+    expect(screen.getByText('This reset link is incomplete or expired. Request a new link.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Set New Password' })).toBeDisabled();
   });
 
   it('registers without signing in and sends the user to Login with a success message', async () => {
